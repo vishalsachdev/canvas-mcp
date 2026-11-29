@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Grading tools no longer replace a grade without saying so.** `bulk_grade_submissions` and `grade_with_rubric` used to send the new grade without reading the old one, so a bulk run silently replaced grades a TA or instructor had already entered. Both now read the current grades first, including in a dry run. If a student already has a score or is excused, nothing is submitted and the refusal lists what is there; pass `replace_existing: true` to replace those grades. A score Canvas entered itself, with no grader, is replaced without asking once the student has submitted after it (such as the missing-submission policy's zero, before late work arrived), and the result names each one it replaced; a grade a person entered always needs `replace_existing`. A run that cannot read the current grades submits nothing. Classes are read 100 students at a time, the most Canvas accepts per request. The TypeScript code API's grading functions (`bulkGrade`, `gradeWithRubric`, `bulkGradeDiscussion`) are not covered yet.
+
 ### Fixed
 
 - **Grade tools no longer fail a whole course when Canvas sends a null flag.** Canvas returns `excused: null` on "grade incomplete" submissions, and the grade model refused any flag that was not `true` or `false`, so `get_my_assignment_scores` and the other tools built on it failed with `MalformedGradeData` for every assignment in the course. A null `excused`, `missing`, `late`, `published` or `omit_from_final_grade` now counts as absent; text such as `"false"` is still refused. Reported by @kommade (#609).

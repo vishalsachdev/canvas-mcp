@@ -686,6 +686,13 @@
           "required": false,
           "default": 1.0,
           "description": "Delay between batches in seconds"
+        },
+        {
+          "name": "replace_existing",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Replace grades students already have; without it nothing is submitted if any student has a score or is excused (a score Canvas entered itself, with no grader, once the student has submitted after it is replaced and reported either way)"
         }
       ],
       "returns": "Summary of grading: total, successful, failed, error details",
@@ -728,6 +735,13 @@
           "type": "string",
           "required": false,
           "description": "Optional student-visible overall feedback; omit unless explicitly requested. Each call appends a new comment."
+        },
+        {
+          "name": "replace_existing",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Replace a grade the student already has; without it nothing is submitted if the student has a score or is excused (a score Canvas entered itself, with no grader, once the student has submitted after it is replaced and reported either way)"
         }
       ],
       "returns": "Canvas response with grade/score consistent with the complete requested rubric total, refusal if rubric grading settings cannot be confirmed, or an unconfirmed-result warning; persistence and publication are not read back",

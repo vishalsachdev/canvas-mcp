@@ -12,6 +12,7 @@ async def _call_tool(mcp, name: str, arguments: dict):
         return await client.call_tool_mcp(name, arguments)
 
 
+@pytest.mark.usefixtures("no_existing_grades")
 class TestBulkGradeSubmissions:
     """Test bulk grading tool in assignments module."""
 
@@ -90,6 +91,7 @@ class TestBulkGradeSubmissions:
         assert "empty" in result_text.lower() or "error" in result_text.lower()
 
 
+@pytest.mark.usefixtures("no_existing_grades")
 class TestGradeCommentsAreOptIn:
     """Issue #235: a grade must never carry a comment the caller did not supply.
 
