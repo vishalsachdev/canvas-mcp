@@ -2,7 +2,9 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize]
+    # One review per PR, not one per push (2026-11-29: 106 reviews in 30 days).
+    # For a second pass after new commits, comment `@claude review` (claude.yml).
+    types: [opened, ready_for_review]
 
 # Least privilege by default; jobs escalate only what they need.
 permissions:
@@ -14,6 +16,7 @@ jobs:
     # Skip visibly instead of reporting a missing-secret failure. Application
     # and security CI still run; these PRs need a separate maintainer review.
     if: >-
+      github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]' &&
       github.event.pull_request.user.login != 'dependabot[bot]'
