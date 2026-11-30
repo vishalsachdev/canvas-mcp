@@ -65,8 +65,8 @@ gh workflow run create-release.yml -f tag_name=v1.0.7-test
 **Purpose**: Automated code review using Claude.
 
 **Triggers**:
-- Pull requests opened (not drafts), or marked ready for review
-- New commits do not re-run it. For another review, comment `@claude review`; `claude.yml` handles that
+- On request only: add the `claude-review` label to a PR (remove and re-add it to run again)
+- Cursor Bugbot reviews every PR automatically; `@claude` mentions go to `claude.yml`
 
 The review job runs only for same-repository PRs whose author and triggering
 actor are not Dependabot. Fork and Dependabot runs do not receive the Actions
