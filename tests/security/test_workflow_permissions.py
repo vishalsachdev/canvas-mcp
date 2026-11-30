@@ -48,6 +48,7 @@ class TestClaudeReviewSecretBoundary:
         job = _load(WORKFLOWS / "claude-code-review.yml")["jobs"]["claude-review"]
         condition = " ".join(str(job.get("if", "")).split())
         assert condition == (
+            "github.event.label.name == 'claude-review' && "
             "github.event.pull_request.head.repo.full_name == github.repository && "
             "github.actor != 'dependabot[bot]' && "
             "github.event.pull_request.user.login != 'dependabot[bot]'"
@@ -59,7 +60,9 @@ class TestClaudeReviewSecretBoundary:
         # PyYAML's YAML 1.1 loader reads the unquoted Actions 'on' key as True.
         events = workflow.get("on", workflow.get(True, {}))
         assert set(events) == {"pull_request"}
-        assert events["pull_request"]["types"] == ["opened", "synchronize"]
+        # On request only (2026-11-30): adding the claude-review label needs write
+        # access, and Cursor Bugbot reviews every PR automatically.
+        assert events["pull_request"]["types"] == ["labeled"]
 
 
 @pytest.mark.skipif(not AI_WORKFLOW.exists(), reason="workflow not present")
