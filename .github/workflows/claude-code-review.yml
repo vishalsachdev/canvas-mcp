@@ -2,7 +2,10 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize]
+    # On request only (2026-11-30): Cursor Bugbot reviews every PR. Add the
+    # `claude-review` label to run this review (it also checks tool docs).
+    # Re-adding the label runs it again. `@claude` mentions go to claude.yml.
+    types: [labeled]
 
 # Least privilege by default; jobs escalate only what they need.
 permissions:
@@ -14,6 +17,7 @@ jobs:
     # Skip visibly instead of reporting a missing-secret failure. Application
     # and security CI still run; these PRs need a separate maintainer review.
     if: >-
+      github.event.label.name == 'claude-review' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]' &&
       github.event.pull_request.user.login != 'dependabot[bot]'
