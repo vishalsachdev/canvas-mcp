@@ -2329,6 +2329,7 @@ class TestRound10Surfaces:
     FENCED = f"{FENCE_TEXT_START} (page body)>>>\n<p>hi</p>\n{FENCE_TEXT_END}"
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_existing_grades")
     async def test_bulk_grade_rejects_fenced_comment(self):
         from canvas_mcp.tools.assignments import register_educator_assignment_tools
 
@@ -2502,6 +2503,7 @@ class TestRound11Surfaces:
         assert result.startswith("Error")
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_existing_grades")
     async def test_bulk_grade_rejects_fenced_criterion_comment(self):
         from canvas_mcp.tools.assignments import register_educator_assignment_tools
 
