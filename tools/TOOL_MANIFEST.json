@@ -168,7 +168,7 @@
       "category": "student",
       "description": "View your current grades across all enrolled courses",
       "parameters": [],
-      "returns": "Current grade and percentage for each course",
+      "returns": "Current grade and percentage for each course from your student enrollment, or why there is none (totals hidden by the instructor, nothing graded yet, not enrolled as a student)",
       "examples": [
         "What are my current grades?",
         "Show me how I'm doing in all my courses"
