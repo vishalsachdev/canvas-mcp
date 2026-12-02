@@ -157,7 +157,7 @@
           "description": "Course code or ID to filter (optional)"
         }
       ],
-      "returns": "Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded (graded, excused, no-online-submission-required, or not yet submitted)",
+      "returns": "Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded (graded, excused, no-online-submission-required, or not yet submitted). All-course results identify unchecked courses, or return an error if no courses could be checked.",
       "examples": [
         "Have I submitted everything?",
         "Show me my submission status for BADM 350"
