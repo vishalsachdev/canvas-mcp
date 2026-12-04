@@ -67,6 +67,8 @@ def _deferred(rationale: str) -> ReadToolContentPolicy:
 # exercise returned values; test_untrusted_content_registry.py additionally
 # checks read_course_file's actual primary payload through the live registry.
 READ_TOOL_CONTENT_POLICIES: dict[str, ReadToolContentPolicy] = {
+    "list_course_media": _fenced("fence_untrusted_inline"),
+    "get_media_transcript": _fenced("fence_untrusted"),
     "analyze_peer_review_quality": _fenced("fence_untrusted_fields"),
     "calculate_grade_scenarios": _fenced("_render_grade_scenarios"),
     "check_enrollment": _safe(

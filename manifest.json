@@ -4,7 +4,7 @@
   "display_name": "Canvas MCP",
   "version": "1.4.0",
   "description": "Work with your Canvas LMS courses through an AI assistant — assignments, grading with rubrics, discussions, peer-review analytics, messaging, and more.",
-  "long_description": "Canvas MCP gives an MCP client (Claude Desktop, etc.) up to 128 tools for Canvas LMS: list/manage courses, assignments and submissions, grade with rubrics, facilitate discussions, run peer-review and student analytics, send messages, and audit course content for accessibility. Tools that change Canvas stay off until you name them in the Allowed write tools setting. It runs locally as a stdio server and calls Canvas with YOUR own Canvas API token — every action runs under your own Canvas role and audit trail.",
+  "long_description": "Canvas MCP gives an MCP client (Claude Desktop, etc.) up to 130 tools for Canvas LMS: list/manage courses, assignments and submissions, grade with rubrics, facilitate discussions, run peer-review and student analytics, send messages, and audit course content for accessibility. Tools that change Canvas stay off until you name them in the Allowed write tools setting. It runs locally as a stdio server and calls Canvas with YOUR own Canvas API token — every action runs under your own Canvas role and audit trail.",
   "author": {
     "name": "Vishal Sachdev",
     "url": "https://github.com/vishalsachdev"
@@ -24,7 +24,11 @@
         "CANVAS_API_URL": "${user_config.canvas_api_url}",
         "CANVAS_API_TOKEN": "${user_config.canvas_api_token}",
         "ACCESSIBILITY_CHECKERS": "${user_config.accessibility_checkers}",
-        "ALLOWED_WRITE_TOOLS": "${user_config.allowed_write_tools}"
+        "ALLOWED_WRITE_TOOLS": "${user_config.allowed_write_tools}",
+        "KALTURA_ENABLED": "${user_config.kaltura_enabled}",
+        "KALTURA_KAF_URL": "${user_config.kaltura_kaf_url}",
+        "KALTURA_EXTERNAL_TOOL_ID": "${user_config.kaltura_external_tool_id}",
+        "KALTURA_CAPTION_BASE_URL": "${user_config.kaltura_caption_base_url}"
       }
     }
   },
@@ -54,6 +58,34 @@
       "title": "Allowed write tools",
       "description": "Tools that may change Canvas (grading, pages, messages). The default \"none\" keeps the extension read-only. List exact tool names separated by commas, for example \"create_page,edit_page_content\", or \"all\" for every write tool. An unknown name stops the server at startup.",
       "default": "none",
+      "required": false
+    },
+    "kaltura_enabled": {
+      "type": "string",
+      "title": "Enable Kaltura",
+      "description": "Enable optional Canvas-authenticated Kaltura Media Gallery reads. Configure the trusted KAF origin and tool ID before use.",
+      "default": "false",
+      "required": false
+    },
+    "kaltura_kaf_url": {
+      "type": "string",
+      "title": "Kaltura KAF origin",
+      "description": "Trusted institutional KAF HTTPS origin, e.g. https://media.example.edu; no path or query.",
+      "default": "",
+      "required": false
+    },
+    "kaltura_external_tool_id": {
+      "type": "string",
+      "title": "Kaltura Canvas tool ID",
+      "description": "Institution-specific Canvas external-tool ID; no campus default. Can also be supplied per tool call.",
+      "default": "",
+      "required": false
+    },
+    "kaltura_caption_base_url": {
+      "type": "string",
+      "title": "Kaltura caption origin",
+      "description": "HTTPS caption-delivery origin; override only for a supported institutional endpoint.",
+      "default": "https://cfvod.kaltura.com",
       "required": false
     }
   },

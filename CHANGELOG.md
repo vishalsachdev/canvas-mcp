@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional `list_course_media` and `get_media_transcript` tools for existing captions in Canvas-authenticated Kaltura LTI 1.3 Media Galleries. Off by default (`KALTURA_ENABLED`); trusted KAF origin and institution-specific tool ID are configurable. Temporary sessions stay in memory, media text is fenced, and redirects and response sizes are bounded.
+
 ### Fixed
 
 - **Grade tools no longer fail a whole course when Canvas sends a null flag.** Canvas returns `excused: null` on "grade incomplete" submissions, and the grade model refused any flag that was not `true` or `false`, so `get_my_assignment_scores` and the other tools built on it failed with `MalformedGradeData` for every assignment in the course. A null `excused`, `missing`, `late`, `published` or `omit_from_final_grade` now counts as absent; text such as `"false"` is still refused. Reported by @kommade (#609).

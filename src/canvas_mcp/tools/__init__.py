@@ -21,6 +21,7 @@ from .discussions import (
 from .enrollment import register_enrollment_tools
 from .files import register_educator_file_tools, register_shared_file_tools
 from .group_creation import register_group_creation_tools
+from .media_gallery import register_media_gallery_tools
 from .messaging import (
     register_educator_messaging_tools,
     register_shared_messaging_tools,
@@ -49,6 +50,7 @@ __all__ = [
     'register_discovery_tools',
     'register_enrollment_tools',
     'register_group_creation_tools',
+    'register_media_gallery_tools',
     'register_educator_assignment_tools',
     'register_educator_course_tools',
     'register_educator_discussion_tools',

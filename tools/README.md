@@ -3054,3 +3054,68 @@ Some Canvas API endpoints have bugs or design issues that prevent certain operat
 ## Canvas OAuth scopes
 
 For scoped Developer Key pilots, see the [endpoint scope inventory and validation matrix](oauth/README.md). This documents current API calls; it does not add OAuth infrastructure or replace personal API-token authentication.
+
+
+## Optional Kaltura Media Gallery
+
+Read course recordings and their existing captions through a Canvas LTI 1.3
+Media Gallery launch. Both tools are shared across role profiles and absent by
+default. The Canvas bearer token is used only by the existing Canvas API client;
+the KAF web session and playback KS are temporary, per-call and kept in memory.
+No Kaltura password, admin secret or browser cookie export is needed.
+
+Configure the server environment and restart the MCP client:
+
+```dotenv
+KALTURA_ENABLED=true
+KALTURA_KAF_URL=https://media.example.edu
+KALTURA_EXTERNAL_TOOL_ID=12345
+# Default caption-delivery origin; override for a supported regional deployment:
+KALTURA_CAPTION_BASE_URL=https://cfvod.kaltura.com
+```
+
+The origin and tool ID must come from your institution's actual Canvas Kaltura
+installation. Tool IDs are not portable across institutions. KAF and caption
+origin settings accept HTTPS origins without credentials, paths or queries.
+This adapter supports HTTPS on the standard port. It checks redirect targets
+before sending requests and refuses cross-origin POST replay. The caption API
+host extracted from the player must belong to `kaltura.com`; self-hosted Kaltura
+API domains and LTI 1.1 launches are not supported.
+
+### `list_course_media`
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `course_identifier` | required | Course code or numeric Canvas course ID |
+| `external_tool_id` | configured ID | Override `KALTURA_EXTERNAL_TOOL_ID` for this call |
+| `max_entries` | `100` | Maximum recordings, from 1 to 500 |
+
+Returns JSON with `courseId`, `externalToolId`, `galleryId`, `count`,
+`totalCount`, `truncated` and `entries` (entry ID, fenced title and duration).
+`truncated` is true when more recordings exist or completeness is unknown.
+
+### `get_media_transcript`
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `course_identifier` | required | Course code or numeric Canvas course ID |
+| `entry_id` | required | Entry ID from `list_course_media` |
+| `external_tool_id` | configured ID | Override `KALTURA_EXTERNAL_TOOL_ID` for this call |
+| `language_code` | `en` | Preferred caption language |
+| `include_timestamps` | `false` | Return WebVTT instead of plain text |
+
+Returns entry/gallery/track metadata and a fenced transcript. If the preferred
+language is unavailable, chooses the default or another available track and
+reports its language. Errors cover missing captions, denied access, unsupported
+launch pages and network failures; secrets and remote error bodies are not
+included. Each call has a 120-second operation timeout. HTTP responses and the
+combined segmented transcript are capped at 8 MiB, a playlist at 100 segments, and caption-track discovery at 500 tracks.
+
+This reads existing caption tracks; it does not create captions, transcribe
+uncaptioned audio, upload media or change course content. KAF HTML/player formats
+vary and may change independently of Canvas. The initial implementation comes
+from a UCSD-specific fork; automated tests use synthetic institutions. Portability
+to a second real institution remains unverified. Instructor names and personal
+information spoken in a recording remain in its transcript; the Canvas JSON
+anonymizer does not process external Kaltura text. All media text is fenced as
+untrusted content at the MCP output boundary.

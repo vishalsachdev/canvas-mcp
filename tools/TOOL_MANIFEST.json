@@ -4615,6 +4615,75 @@
         "Yes, send the reply"
       ],
       "notes": "Disabled unless the operator lists it in STUDENT_WRITE_TOOLS; the conversation's course policy applies. Previewing never marks the conversation read. Refused for conversations with more than 5 other people."
+    },
+    {
+      "name": "list_course_media",
+      "category": "shared",
+      "description": "List recordings in a Canvas-authenticated Kaltura Media Gallery",
+      "parameters": [
+        {
+          "name": "course_identifier",
+          "type": "string | integer",
+          "required": true,
+          "description": "Course code or numeric Canvas course ID"
+        },
+        {
+          "name": "external_tool_id",
+          "type": "integer | null",
+          "required": false,
+          "description": "Institution-specific Canvas Kaltura tool ID; falls back to KALTURA_EXTERNAL_TOOL_ID. No campus default."
+        },
+        {
+          "name": "max_entries",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum recordings, 1-500",
+          "default": 100
+        }
+      ],
+      "returns": "JSON with entry IDs, fenced titles/durations, count, totalCount and conservative truncated flag (true when completeness is unknown).",
+      "notes": "Optional: KALTURA_ENABLED=true and KALTURA_KAF_URL must be configured. Canvas LTI 1.3 Media Gallery only; follows the caller's access. No extra Kaltura credentials. Temporary sessions stay in memory. Existing captions only; does not generate transcripts. HTML-dependent KAF flow; other deployments may need adaptation."
+    },
+    {
+      "name": "get_media_transcript",
+      "category": "shared",
+      "description": "Read an existing caption track as text or WebVTT from Kaltura Media Gallery",
+      "parameters": [
+        {
+          "name": "course_identifier",
+          "type": "string | integer",
+          "required": true,
+          "description": "Course code or numeric Canvas course ID"
+        },
+        {
+          "name": "entry_id",
+          "type": "string",
+          "required": true,
+          "description": "Kaltura entry ID returned by list_course_media"
+        },
+        {
+          "name": "external_tool_id",
+          "type": "integer | null",
+          "required": false,
+          "description": "Institution-specific Canvas Kaltura tool ID; falls back to KALTURA_EXTERNAL_TOOL_ID. No campus default."
+        },
+        {
+          "name": "language_code",
+          "type": "string",
+          "required": false,
+          "description": "Preferred caption language; falls back to default/available track and reports its language",
+          "default": "en"
+        },
+        {
+          "name": "include_timestamps",
+          "type": "boolean",
+          "required": false,
+          "description": "Return WebVTT instead of plain text",
+          "default": false
+        }
+      ],
+      "returns": "Fenced transcript and title/track metadata; no playback credentials. Clear error for unavailable captions or denied access.",
+      "notes": "Optional: KALTURA_ENABLED=true and KALTURA_KAF_URL must be configured. Canvas LTI 1.3 Media Gallery only; follows the caller's access. No extra Kaltura credentials. Temporary sessions stay in memory. Existing captions only; does not generate transcripts. HTML-dependent KAF flow; other deployments may need adaptation."
     }
   ],
   "workflows": [
