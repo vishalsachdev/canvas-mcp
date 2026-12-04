@@ -32,9 +32,9 @@ Reduce tool overhead by setting a role-based profile. Only tools relevant to the
 
 ```
 # In .env:
-CANVAS_ROLE=student    # 51 tools by default (student + shared), 62 with every student write tool enabled
-CANVAS_ROLE=educator   # 96 tools by default, 98 with every gated tool enabled
-CANVAS_ROLE=all        # Default profile; 115 tools by default, 128 with all feature-gated tools enabled
+CANVAS_ROLE=student    # 51 tools by default (student + shared), 64 with every optional tool enabled
+CANVAS_ROLE=educator   # 96 tools by default, 100 with every gated tool enabled
+CANVAS_ROLE=all        # Default profile; 115 tools by default, 130 with all feature-gated tools enabled
 ```
 
 Or via CLI flag: `canvas-mcp-server --role student` (CLI flag takes precedence over env var).
@@ -212,6 +212,23 @@ Content access tools available to all authenticated users.
 | `list_discussion_entries` | Posts in a discussion. Previews by default and says so; `include_full_content=True` returns every post (and every reply with `include_replies=True`) complete |
 | `post_discussion_entry` | Add a discussion post |
 | `reply_to_discussion_entry` | Reply to a post |
+
+### Optional Kaltura Media Gallery
+
+`KALTURA_ENABLED=true` adds `list_course_media` and `get_media_transcript` to
+all role profiles. They are absent by default. Configure `KALTURA_KAF_URL` as
+the institution's trusted HTTPS KAF origin, and supply its Canvas external-tool
+ID through `KALTURA_EXTERNAL_TOOL_ID` or the call's `external_tool_id`.
+Use `list_course_media(course_identifier)` to find entry IDs, then
+`get_media_transcript(course_identifier, entry_id)` to read existing captions.
+`include_timestamps=True` returns WebVTT; the default is plain text.
+Titles and transcripts are untrusted data and are fenced. No Kaltura password,
+admin secret or browser cookies are needed. Temporary LTI/cookie/playback
+sessions remain in memory and close after each call. Access follows the caller's
+Canvas launch and Kaltura permissions. Missing captions are an error; these
+tools do not transcribe audio. Supported scope is the HTML-based KAF Media Gallery
+LTI 1.3 flow, not every external service linked in Canvas. See `tools/README.md`.
+The optional adapter adds two tools to each profile's maximum count.
 
 ### Learning Designer Tools
 Course design, quality assurance, and WCAG-oriented accessibility review.

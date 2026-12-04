@@ -57,7 +57,9 @@ class Effect(StrEnum):
 
 
 TOOL_EFFECTS: dict[str, Effect] = {
-    # --- READ (72) ---
+    # --- READ (74) ---
+    "list_course_media": Effect.READ,
+    "get_media_transcript": Effect.READ,
     "analyze_peer_review_quality": Effect.READ,
     "calculate_grade_scenarios": Effect.READ,
     "check_enrollment": Effect.READ,

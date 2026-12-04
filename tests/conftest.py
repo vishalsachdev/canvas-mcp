@@ -21,6 +21,7 @@ def reset_config_between_tests(monkeypatch):
     override this through their own fixture.
     """
     monkeypatch.setenv("ACCESSIBILITY_CHECKERS", "ufixit")
+    monkeypatch.setenv("KALTURA_ENABLED", "false")
     reset_config()
     yield
     reset_config()
