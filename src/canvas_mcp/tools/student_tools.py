@@ -309,9 +309,8 @@ def register_student_tools(mcp: FastMCP) -> None:
             submission_types = assignment.get("submission_types") or []
             is_external_tool = "external_tool" in submission_types
 
-            if submission and submission.get("excused"):
-                no_canvas_submission.append((assignment, "EXCUSED"))
-            elif submission and submission.get("missing") and not is_external_tool:
+            is_excused = submission and submission.get("excused")
+            if submission and submission.get("missing") and not (is_excused or is_external_tool):
                 # Trust Canvas's explicit status, including manual missing
                 # overrides on graded/submitted work or work not yet due.
                 missing.append((assignment, "MISSING"))
@@ -321,7 +320,9 @@ def register_student_tools(mcp: FastMCP) -> None:
                 external_tools.append(assignment)
             else:
                 # No timestamp does not imply an outstanding obligation.
-                if submission and submission.get("workflow_state") == "graded":
+                if is_excused:
+                    status = "EXCUSED"
+                elif submission and submission.get("workflow_state") == "graded":
                     status = "GRADED"
                 elif submission_types in (["on_paper"], ["none"], ["not_graded"]):
                     status = "NO ONLINE SUBMISSION REQUIRED"
