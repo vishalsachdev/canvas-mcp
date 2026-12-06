@@ -15,7 +15,9 @@ NPM_PACKAGE="canvas-mcp"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 DATA_FILE="$PROJECT_DIR/docs/data/impact.json"
-LOG_FILE="/tmp/canvas-mcp-impact-stats.log"
+# ~/Library/Logs survives a restart; /tmp does not (a failed run left no log, 2026-12).
+LOG_FILE="${IMPACT_STATS_LOG:-$HOME/Library/Logs/canvas-mcp-impact-stats.log}"
+mkdir -p "$(dirname "$LOG_FILE")"
 PYTHON="/opt/homebrew/bin/python3"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"; }
@@ -110,5 +112,9 @@ fi
 
 log "Impact stats collection finished"
 
-# cron heartbeat sentinel (added 2026-05-31) — only runs if script reached EOF (success)
-mkdir -p "$HOME/.cron-sentinels" && touch "$HOME/.cron-sentinels/impact-stats"
+# cron heartbeat sentinel (added 2026-05-31). Only a run that deployed counts: the scheduled job runs with --deploy,
+# and a manual collect-only run must not make a failing deploy look healthy (2026-12-05: expired wrangler login).
+# set -e and pipefail stop the script before this line if the deploy fails.
+if [[ "${1:-}" == "--deploy" ]]; then
+    mkdir -p "$HOME/.cron-sentinels" && touch "$HOME/.cron-sentinels/impact-stats"
+fi
