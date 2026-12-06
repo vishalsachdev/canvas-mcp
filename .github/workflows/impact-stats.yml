@@ -42,6 +42,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.IMPACT_STATS_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # The Pages-only token cannot list accounts, so wrangler needs the ID.
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PYTHON: python3
           IMPACT_STATS_LOG: ${{ runner.temp }}/impact-stats.log
         run: ./scripts/collect-impact-stats.sh --deploy
