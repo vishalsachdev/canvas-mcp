@@ -6,7 +6,7 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 
 ## Commands
 - Install `uv pip install -e .`; run `canvas-mcp-server` (`--test`, `--config`); `.env` holds `CANVAS_API_TOKEN` and `CANVAS_API_URL`.
-- Weekly stats job: `scripts/launchd/` (plist template and install steps); its deploy needs `CF_API_TOKEN` in `~/.env`, never in the repo.
+- Weekly stats job: `.github/workflows/impact-stats.yml` (Mondays 15:00 UTC, or `gh workflow run impact-stats.yml`) collects, deploys and commits the stats to `main`. Secrets `IMPACT_STATS_TOKEN` (fine-grained PAT: Contents write, Administration read; expires 2027-12-04) and `CLOUDFLARE_API_TOKEN` (Pages Edit), variable `CLOUDFLARE_ACCOUNT_ID`. A local run reads `CF_API_TOKEN` from `~/.env`; no token goes in the repo.
 - Before committing: `uv run python -m pytest tests/ -v -rf`. TypeScript changes: `npm test` and `npm run build`.
 
 ## Git Workflow - ASK FIRST
