@@ -1,5 +1,5 @@
 {
-  "collected_at": "2026-12-06T03:41:24Z",
+  "collected_at": "2026-12-06T04:10:49Z",
   "github": {
     "stars": 346,
     "forks": 116,
@@ -442,6 +442,15 @@
     },
     {
       "date": "2026-12-05",
+      "stars": 346,
+      "forks": 116,
+      "pypi_month": 2502,
+      "npm_month": 42,
+      "views_unique": 724,
+      "clones_unique": 813
+    },
+    {
+      "date": "2026-12-06",
       "stars": 346,
       "forks": 116,
       "pypi_month": 2502,
