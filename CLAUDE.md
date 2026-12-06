@@ -6,6 +6,7 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 
 ## Commands
 - Install `uv pip install -e .`; run `canvas-mcp-server` (`--test`, `--config`); `.env` holds `CANVAS_API_TOKEN` and `CANVAS_API_URL`.
+- Weekly stats job: `scripts/launchd/` (plist template and install steps); its deploy needs `CF_API_TOKEN` in `~/.env`, never in the repo.
 - Before committing: `uv run python -m pytest tests/ -v -rf`. TypeScript changes: `npm test` and `npm run build`.
 
 ## Git Workflow - ASK FIRST
