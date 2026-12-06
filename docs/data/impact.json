@@ -1,74 +1,74 @@
 {
-  "collected_at": "2026-11-21T06:02:52Z",
+  "collected_at": "2026-11-30T15:08:04Z",
   "github": {
-    "stars": 335,
-    "forks": 109,
+    "stars": 341,
+    "forks": 113,
     "contributors": 28,
-    "open_issues": 14,
-    "views_14d": 2206,
-    "views_14d_unique": 1193,
-    "clones_14d": 5357,
-    "clones_14d_unique": 974,
+    "open_issues": 19,
+    "views_14d": 1578,
+    "views_14d_unique": 785,
+    "clones_14d": 3963,
+    "clones_14d_unique": 753,
     "referrers": [
       {
         "referrer": "Google",
-        "count": 526,
-        "uniques": 381
-      },
-      {
-        "referrer": "linkedin.com",
-        "count": 170,
-        "uniques": 155
+        "count": 430,
+        "uniques": 317
       },
       {
         "referrer": "github.com",
-        "count": 136,
-        "uniques": 106
+        "count": 130,
+        "uniques": 91
       },
       {
-        "referrer": "com.reddit.frontpage",
-        "count": 40,
-        "uniques": 35
+        "referrer": "linkedin.com",
+        "count": 56,
+        "uniques": 49
       },
       {
         "referrer": "Bing",
-        "count": 38,
-        "uniques": 34
-      },
-      {
-        "referrer": "reddit.com",
-        "count": 36,
-        "uniques": 34
-      },
-      {
-        "referrer": "com.linkedin.android",
-        "count": 32,
-        "uniques": 30
+        "count": 27,
+        "uniques": 21
       },
       {
         "referrer": "canvas-mcp.illinihunt.org",
-        "count": 28,
-        "uniques": 26
+        "count": 25,
+        "uniques": 21
+      },
+      {
+        "referrer": "reddit.com",
+        "count": 23,
+        "uniques": 20
       },
       {
         "referrer": "search.brave.com",
-        "count": 15,
-        "uniques": 11
+        "count": 16,
+        "uniques": 12
       },
       {
         "referrer": "teams.public.onecdn.static.microsoft",
-        "count": 10,
-        "uniques": 10
+        "count": 8,
+        "uniques": 7
+      },
+      {
+        "referrer": "app.notion.com",
+        "count": 5,
+        "uniques": 1
+      },
+      {
+        "referrer": "com.linkedin.android",
+        "count": 4,
+        "uniques": 4
       }
     ]
   },
   "pypi": {
-    "last_day": 82,
-    "last_week": 458,
-    "last_month": 2770
+    "last_day": 40,
+    "last_week": 322,
+    "last_month": 2665
   },
   "npm": {
-    "last_month": 37
+    "last_month": 44
   },
   "history": [
     {
@@ -421,6 +421,24 @@
       "npm_month": 37,
       "views_unique": 1193,
       "clones_unique": 974
+    },
+    {
+      "date": "2026-11-23",
+      "stars": 335,
+      "forks": 108,
+      "pypi_month": 2933,
+      "npm_month": 39,
+      "views_unique": 1147,
+      "clones_unique": 900
+    },
+    {
+      "date": "2026-11-30",
+      "stars": 341,
+      "forks": 113,
+      "pypi_month": 2665,
+      "npm_month": 44,
+      "views_unique": 785,
+      "clones_unique": 753
     }
   ]
 }
