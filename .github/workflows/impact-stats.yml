@@ -1,0 +1,79 @@
+name: Impact Stats
+
+# Weekly: collect GitHub, PyPI and npm stats, deploy the site to Cloudflare Pages,
+# then commit the updated stats to main. Replaced the local launchd job on 2026-12-05.
+on:
+  schedule:
+    - cron: '0 15 * * 1'  # Mondays 15:00 UTC (9:00 CST, 10:00 CDT)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: impact-stats
+  cancel-in-progress: false
+
+jobs:
+  collect-deploy-commit:
+    runs-on: ubuntu-latest
+    if: github.repository == 'vishalsachdev/canvas-mcp'
+    steps:
+      # IMPACT_STATS_TOKEN: fine-grained PAT, this repo only, Contents read/write
+      # (push to main as the admin) and Administration read (traffic endpoints).
+      # Expires 2027-12-04. The built-in GITHUB_TOKEN can do neither.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # sync_site_facts.py --dates reads commit dates
+          token: ${{ secrets.IMPACT_STATS_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Collect stats and deploy the site
+        env:
+          GH_TOKEN: ${{ secrets.IMPACT_STATS_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PYTHON: python3
+          IMPACT_STATS_LOG: ${{ runner.temp }}/impact-stats.log
+        run: ./scripts/collect-impact-stats.sh --deploy
+
+      - name: Fail on missing traffic numbers
+        # A token without Administration read gets a 403, which the script records as zeros.
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          gh = json.load(open("docs/data/impact.json"))["github"]
+          print({k: gh[k] for k in ("stars", "forks", "views_14d", "clones_14d")})
+          if not gh["stars"] or not gh["views_14d"]:
+              sys.exit("GitHub stats are zero: check IMPACT_STATS_TOKEN")
+          PY
+
+      - name: Commit updated stats to main
+        run: |
+          git config user.name "Vishal Sachdev"
+          git config user.email "vishalsachdev@users.noreply.github.com"
+          git add docs/data/impact.json docs/index.html docs/sitemap.xml
+          if git diff --cached --quiet; then
+            echo "No stats changes to commit."
+            exit 0
+          fi
+          git commit -m "docs: weekly impact stats $(date -u +%Y-%m-%d) [no-test] docs-only"
+          git push origin HEAD:main
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: impact-stats-log
+          path: ${{ runner.temp }}/impact-stats.log
+          if-no-files-found: ignore
+          retention-days: 30

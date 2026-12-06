@@ -1,7 +1,7 @@
 #!/bin/bash
 # Canvas MCP Impact Stats Collector
 # Collects GitHub, PyPI, and npm stats into docs/data/impact.json
-# Designed to run weekly via launchd or manually via /impact-stats skill
+# Runs weekly in .github/workflows/impact-stats.yml, or manually via the /impact-stats skill
 #
 # Requirements: gh (GitHub CLI), curl, python3 (Homebrew)
 # Usage: ./scripts/collect-impact-stats.sh [--deploy]
@@ -18,7 +18,7 @@ DATA_FILE="$PROJECT_DIR/docs/data/impact.json"
 # ~/Library/Logs survives a restart; /tmp does not (a failed run left no log, 2026-12).
 LOG_FILE="${IMPACT_STATS_LOG:-$HOME/Library/Logs/canvas-mcp-impact-stats.log}"
 mkdir -p "$(dirname "$LOG_FILE")"
-PYTHON="/opt/homebrew/bin/python3"
+PYTHON="${PYTHON:-/opt/homebrew/bin/python3}"  # .github/workflows/impact-stats.yml sets PYTHON=python3
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"; }
 
