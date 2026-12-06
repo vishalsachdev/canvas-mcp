@@ -53,6 +53,7 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 ## Adoption numbers
 - Never print a PyPI download count. Quote stars, forks and contributors, re-pulled from the GitHub API that day, with the date.
 - Do not repeat "over 18,000 clones" or "UMich selected it as sole candidate" without a primary source.
+- **Michigan adoption has a primary source (recorded 2026-12-03).** U-M ITS wrote to Vishal on 2026-09-30 that "the Canvas MCP service at Michigan is based on your open source project"; it is the Canvas connector in their M-Connectors service, which had "recently" gone live (https://its.umich.edu/computing/ai/m-connectors/canvas; the page blocks scripted fetches, so its text is not checked here). U-M presented it at the Michigan Canvas User Conference on 2026-10-30 with credit to this project. Say "Michigan's Canvas MCP service is based on this project" or "adopted by Michigan". "Sole candidate" still has no source: in July 2026 a second project was also under consideration. The emails are in Vishal's mail, thread "questions about the Canvas MCP project".
 - Do not imply a campus security review: the only Illinois artifact is Adam King's LRA, and the public hosted server is retired.
 
 ## Current Focus
