@@ -37,18 +37,53 @@
         "python": {
           "module": "canvas_mcp.server"
         }
-      }
+      },
+      "registryBaseUrl": "https://pypi.org",
+      "runtimeHint": "uvx",
+      "environmentVariables": [
+        {
+          "name": "CANVAS_API_TOKEN",
+          "description": "Your Canvas API access token. Get this from Canvas \u2192 Account \u2192 Settings \u2192 New Access Token. Some institutions issue tokens by request form instead.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "CANVAS_API_URL",
+          "description": "Your Canvas API URL, including the /api/v1 path (for example, https://canvas.youruniversity.edu/api/v1).",
+          "isRequired": true,
+          "isSecret": false,
+          "placeholder": "https://canvas.youruniversity.edu/api/v1"
+        },
+        {
+          "name": "ENABLE_DATA_ANONYMIZATION",
+          "description": "Enable student identity anonymization for FERPA-conscious workflows (educators only). Defaults to true; review the documented scope and your institution's requirements.",
+          "isRequired": false,
+          "default": "true"
+        },
+        {
+          "name": "ANONYMIZATION_DEBUG",
+          "description": "Enable anonymization debugging output.",
+          "isRequired": false,
+          "default": "false"
+        },
+        {
+          "name": "ACCESSIBILITY_CHECKERS",
+          "description": "Accessibility checkers installed on your Canvas instance. \"ufixit\" (alias \"udoit\") registers the UFIXIT report tools; \"none\" leaves them out if your institution lacks the add-on. The built-in scanner is always available.",
+          "isRequired": false,
+          "default": "ufixit"
+        }
+      ]
     }
   ],
   "configuration": {
     "type": "env",
     "env": {
       "CANVAS_API_TOKEN": {
-        "description": "Your Canvas API access token. Get this from Canvas → Account → Settings → New Access Token",
+        "description": "Your Canvas API access token. Get this from Canvas \u2192 Account \u2192 Settings \u2192 New Access Token",
         "required": true
       },
       "CANVAS_API_URL": {
-        "description": "Your Canvas instance URL (e.g., https://canvas.instructure.com)",
+        "description": "Your Canvas API URL, including the /api/v1 path (for example, https://canvas.youruniversity.edu/api/v1).",
         "required": true
       },
       "ENABLE_DATA_ANONYMIZATION": {

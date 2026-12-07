@@ -99,12 +99,28 @@
                     <section id="installation">
                         <h2>Installation</h2>
 
-                        <h3>1. Clone the Repository</h3>
-                        <pre><code>git clone https://github.com/vishalsachdev/canvas-mcp.git
-cd canvas-mcp</code></pre>
+                        <h3>1. Choose an install path</h3>
+                        <p><strong>Claude Desktop:</strong> download <code>canvas-mcp.mcpb</code> from the <a href="https://github.com/vishalsachdev/canvas-mcp/releases/latest">latest release</a> and double-click it. It prompts for your Canvas URL and token. The URL must include <code>/api/v1</code>. No terminal needed. Then skip to the token notes below if your campus gates token creation.</p>
+                        <p><strong>Cursor and other clients:</strong> install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, then add this to your MCP client config. Put your token and Canvas URL in the <code>env</code> block. A <code>.env</code> file in the current directory is not loaded for this path. Cursor reads <code>~/.cursor/mcp.json</code> (or project <code>.cursor/mcp.json</code>).</p>
+                        <pre><code>{
+  "mcpServers": {
+    "canvas-api": {
+      "command": "uvx",
+      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
+      "env": {
+        "CANVAS_API_TOKEN": "your_token",
+        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
+      }
+    }
+  }
+}</code></pre>
 
-                        <h3>2. Install Dependencies</h3>
-                        <pre><code><span class="code-comment"># Create and activate virtual environment</span>
+                        <h3>Install from source</h3>
+                        <p>Use this path if you want to run from a local checkout.</p>
+                        <pre><code>git clone https://github.com/vishalsachdev/canvas-mcp.git
+cd canvas-mcp
+
+<span class="code-comment"># Create and activate virtual environment</span>
 python3 -m venv .venv
 . .venv/bin/activate
 
@@ -150,8 +166,8 @@ ENABLE_DATA_ANONYMIZATION=false</code></pre>
                             <p>Replace <code>https://canvas.youruniversity.edu/api/v1</code> with your actual Canvas URL (including the <code>/api/v1</code> suffix).</p>
                         </div>
 
-                        <h3>5. Connect Your MCP Client</h3>
-                        <p>Add Canvas MCP to your client's MCP config. Most assistants read this exact entry and differ only in where the file lives:</p>
+                        <h3>5. Connect a source install to your MCP client</h3>
+                        <p>If you installed from source, add Canvas MCP to your client's MCP config. Most assistants read this exact entry and differ only in where the file lives:</p>
                         <pre><code>{
   "mcpServers": {
     "canvas-api": {

@@ -125,7 +125,8 @@ Most institutions will enable this for legitimate educational purposes.
    
    **Claude Desktop** (macOS): `~/Library/Application Support/Claude/claude_desktop_config.json`
    **Claude Desktop** (Windows): `%APPDATA%\Claude\claude_desktop_config.json`
-   **Cursor** (macOS/Linux): `~/.cursor/mcp_config.json`
+   **Cursor** (macOS/Linux): `~/.cursor/mcp.json` (or project `.cursor/mcp.json`)
+   **Cursor** (Windows): `%USERPROFILE%\.cursor\mcp.json`
    **Windsurf** (macOS): `~/Library/Application Support/Windsurf/mcp_config.json`
    **Zed**: Settings → Open Settings (`settings.json`)
    
