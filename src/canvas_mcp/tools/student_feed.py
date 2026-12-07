@@ -41,7 +41,7 @@ from ..core.cache import (
 from ..core.client import fetch_all_paginated_results
 from ..core.dates import _output_tz, format_date, parse_date
 from ..core.untrusted_content import fence_untrusted, fence_untrusted_inline
-from ..core.validation import coerce_canvas_id, validate_params
+from ..core.validation import coerce_canvas_id, course_context_code, validate_params
 from .courses import strip_html_tags
 
 #: Default look-back window for ``list_my_announcements``. Matches Canvas's own
@@ -685,8 +685,9 @@ def register_student_feed_tools(mcp: FastMCP) -> None:
             # nothing else becomes a context code. A SIS ID that is not among
             # them is asked of Canvas (a plain token only) and must still turn
             # out to be one of them.
-            target = coerce_canvas_id(wanted)
-            numeric_given = target is not None
+            numeric_target = coerce_canvas_id(wanted)
+            numeric_given = numeric_target is not None
+            target: str | None = numeric_target
             if target is None:
                 target, error = match_course(wanted, courses)
                 if target is None and error is None and wanted.startswith(SIS_COURSE_PREFIX):
@@ -711,14 +712,20 @@ def register_student_feed_tools(mcp: FastMCP) -> None:
             "end_date": end.param,
             "active_only": True,
         }
+        context_codes: list[str] = []
+        for raw_id in course_ids:
+            numeric_course = coerce_canvas_id(raw_id)
+            if numeric_course is None:
+                return f"Error: course id {raw_id} is not a numeric Canvas course id."
+            context_codes.append(course_context_code(numeric_course))
         announcements, course_failures, request_failures = await _fetch_announcements(
-            [f"course_{cid}" for cid in course_ids], window_params
+            context_codes, window_params
         )
 
         # Only announcements of the courses that were asked for are shown. The
         # endpoint should never return others; if it does, they are counted and
         # reported, not displayed and not silently dropped.
-        requested = {f"course_{cid}" for cid in course_ids}
+        requested = set(context_codes)
         in_scope = [a for a in announcements if a.get("context_code") in requested]
         out_of_scope = len(announcements) - len(in_scope)
 

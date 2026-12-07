@@ -1021,6 +1021,10 @@ class TestMultiRecipientSendGating:
     """send_conversation (multi-recipient), send_peer_review_inbox_messages, and
     the follow-up campaign must not send without a confirmation token."""
 
+    @pytest.fixture(autouse=True)
+    def _course_code_resolves(self, isolated_course_cache):
+        isolated_course_cache.course_code_to_id_cache["CS101"] = "60366"
+
     def _tool(self, name: str):
         from canvas_mcp.tools.messaging import register_educator_messaging_tools
 
@@ -1187,7 +1191,7 @@ class TestMultiRecipientSendGating:
             tool = self._tool("send_conversation")
             preview = await tool("CS101", ["101", "102"], "Hi", "Body")
 
-        assert preview["context_code"] == "course_CS101"
+        assert preview["context_code"] == "course_60366"
 
     @pytest.mark.asyncio
     async def test_ambiguous_transport_failure_keeps_the_claim(self):
@@ -2039,6 +2043,10 @@ class TestBulkMessageConfirmation:
     """send_bulk_messages_from_list requires a preview→confirm round-trip."""
 
     RECIPIENTS = [{"user_id": 101, "name": "Ada"}, {"user_id": 102, "name": "Grace"}]
+
+    @pytest.fixture(autouse=True)
+    def _course_code_resolves(self, isolated_course_cache):
+        isolated_course_cache.course_code_to_id_cache["CS101"] = "60366"
 
     def _tool(self):
         from canvas_mcp.tools.messaging import register_educator_messaging_tools

@@ -86,7 +86,12 @@ from ..core.untrusted_content import (
     fence_untrusted_inline,
     format_canvas_error,
 )
-from ..core.validation import coerce_canvas_id, validate_params
+from ..core.validation import (
+    NumericCourseId,
+    coerce_canvas_id,
+    course_context_code,
+    validate_params,
+)
 from ..core.write_confirmation import ConfirmationGuard
 from ..core.write_outcome import RequestFailure, WriteOutcome
 from .messaging import _post_conversation, _validate_outbound_message
@@ -190,7 +195,7 @@ def _subject_error(subject: str) -> str | None:
 
 async def _resolve_course(
     course_identifier: str | int,
-) -> tuple[str, str] | str:
+) -> tuple[NumericCourseId, str] | str:
     """Resolve any course identifier to ``(numeric_id, display_code)``.
 
     ``context_code`` must be ``course_<numeric id>``, so the shared resolver
@@ -230,7 +235,9 @@ def _parse_recipient_ids(recipient_ids: list[str]) -> list[str] | str:
     return parsed
 
 
-async def _resolve_recipient(user_id: str, course_id: str) -> dict[str, Any] | str:
+async def _resolve_recipient(
+    user_id: str, course_id: NumericCourseId
+) -> dict[str, Any] | str:
     """Confirm Canvas lets the caller message ``user_id`` in ``course_id``.
 
     ``GET /search/recipients?user_id=`` returns the user only if they are
@@ -248,7 +255,7 @@ async def _resolve_recipient(user_id: str, course_id: str) -> dict[str, Any] | s
     # it is still a collection endpoint, so read it the way every list is read.
     response = await fetch_all_paginated_results(
         "/search/recipients",
-        {"user_id": user_id, "context": f"course_{course_id}", "per_page": 100},
+        {"user_id": user_id, "context": course_context_code(course_id), "per_page": 100},
     )
     if isinstance(response, dict) and "error" in response:
         return f"Could not look up recipient {user_id}: {format_canvas_error(response['error'])}"
@@ -571,10 +578,11 @@ def register_student_messaging_tools(mcp: FastMCP) -> None:
         if staff_only:
             wanted = [role] if role in _STAFF_SUBCONTEXTS else list(_STAFF_SUBCONTEXTS)
             contexts = [
-                f"course_{course_id}_{_STAFF_SUBCONTEXTS[r]}" for r in wanted
+                course_context_code(course_id) + "_" + _STAFF_SUBCONTEXTS[r]
+                for r in wanted
             ]
         else:
-            contexts = [f"course_{course_id}"]
+            contexts = [course_context_code(course_id)]
 
         # Read only as many pages as it takes to know whether there are more
         # than ``limit`` matches, and never more than _MAX_RECIPIENT_PAGES in
@@ -764,7 +772,7 @@ def register_student_messaging_tools(mcp: FastMCP) -> None:
                     body,
                     group_conversation=True,
                     bulk_message=False,
-                    context_code=f"course_{course_id}",
+                    context_code=course_context_code(course_id),
                     mode="sync",
                     force_new=False,
                     attachment_ids=None,
