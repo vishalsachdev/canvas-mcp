@@ -45,7 +45,7 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 - `internal/` is deny-by-default in `.gitignore`; un-ignore only a file meant to be public. `internal/session-history.md` stays untracked.
 - `gh` commands are gated by the PreToolUse hook `scripts/gh_write_gate.py` (registered in `.claude/settings.json`): known reads run, every other `gh` command asks, an unknown subcommand included. A new read goes in its `READS` table with a test in `tests/test_gh_write_gate.py`.
 - `.claude/settings.json` asks before `execute_typescript` under the server names `canvas-api`, `canvas`, `canvas-mcp` and `canvas_api`. Under another server name only the server-side gates apply (`EXECUTE_TYPESCRIPT_ENABLED` plus `ALLOWED_WRITE_TOOLS`): add its ask rule.
-- Triage briefs are tracked: never record a collaborator's affiliation, evaluation status, timeline or competing products. Name the person and the technical issue only.
+- Triage briefs stay local under gitignored `internal/issue-triage/`. The routine reads its cutoff from tracked `internal/triage-cutoff.txt` (one UTC timestamp) and rewrites that file when a run finishes. Do not commit briefs. A local brief still names the person and the technical issue only: no affiliation, evaluation status, timeline, or competing products. The daily triage routine is paused since 2026-12-07.
 
 ## Hosted Deployment
 - A private, Entra-gated Azure instance serves Gies course staff. Its URL, app IDs, deploy details and key holders stay out of this repo; they live in the gitignored `internal/ops-hosted.local.md`.
