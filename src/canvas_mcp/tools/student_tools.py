@@ -159,6 +159,71 @@ async def _fetch_planner_peer_reviews(
     return found, None
 
 
+def _own_student_enrollment(enrollments: Any) -> dict[str, Any] | None:
+    """The enrollment whose grade Canvas shows the caller as a student.
+
+    A course lists every enrollment the caller has in it: a second section, or a
+    TA or observer role beside the student one. Only a student enrollment
+    carries the caller's own scores, so the first entry is not always the right
+    one. Among student enrollments, one that has a score is preferred.
+    """
+    rows = [e for e in enrollments or [] if isinstance(e, dict)]
+    students = [
+        e
+        for e in rows
+        if e.get("type") == "student" or e.get("role") == "StudentEnrollment"
+    ]
+    for enrollment in students:
+        if (
+            enrollment.get("computed_current_score") is not None
+            or enrollment.get("computed_final_score") is not None
+        ):
+            return enrollment
+    return students[0] if students else None
+
+
+def _course_grade_info(course: dict[str, Any]) -> str:
+    """One course's grade line for get_my_course_grades.
+
+    Says which of these is the case rather than "No grade yet" for all of them:
+    the caller is not a student in the course, the instructor hides totals from
+    students (Canvas then sends no computed scores), or nothing is graded yet.
+    """
+    enrollments = course.get("enrollments") or []
+    if not enrollments:
+        return "No enrollment data"
+
+    enrollment = _own_student_enrollment(enrollments)
+    if enrollment is None:
+        roles = sorted(
+            {
+                str(e.get("role") or e.get("type"))
+                for e in enrollments
+                if isinstance(e, dict) and (e.get("role") or e.get("type"))
+            }
+        )
+        held = f" (enrolled as {', '.join(roles)})" if roles else ""
+        return f"Not enrolled as a student{held}"
+
+    current_score = enrollment.get("computed_current_score")
+    final_score = enrollment.get("computed_final_score")
+    # Canvas sends null for the letter when the course has no grading scheme.
+    current_grade = enrollment.get("computed_current_grade")
+
+    if current_score is not None:
+        if current_grade:
+            return f"{current_grade} ({current_score:.1f}%)"
+        return f"{current_score:.1f}%"
+    if final_score is not None:
+        return f"{final_score:.1f}% (final score: ungraded work counts as zero)"
+    if course.get("hide_final_grades"):
+        return (
+            "Hidden by the instructor (totals are not shown to students); "
+            "get_my_assignment_scores lists your marks on each assignment"
+        )
+    return "No grade yet"
+
+
 def register_student_tools(mcp: FastMCP) -> None:
     """Register student-specific MCP tools."""
 
@@ -166,6 +231,9 @@ def register_student_tools(mcp: FastMCP) -> None:
     @validate_params
     async def get_my_upcoming_assignments(days: int = 7) -> str:
         """Get your upcoming assignments across all courses.
+
+        For complete daily workload, including reading Pages and ungraded
+        discussions scheduled through to-do dates, use list_planner_items.
 
         Args:
             days: Number of days to look ahead (default: 7)
@@ -281,20 +349,33 @@ def register_student_tools(mcp: FastMCP) -> None:
 
             output_lines = ["Submission Status (All Courses):\n"]
             all_assignments = []
+            unchecked_courses = []
 
             for course in courses:
                 course_id = course.get("id")
-                course_name = course.get("course_code", course.get("name", "Unknown"))
+                course_name = course.get("course_code") or course.get("name") or "Unknown course"
 
                 assignments = await fetch_all_paginated_results(
                     f"/courses/{course_id}/assignments",
                     params={"include[]": ["submission"], "per_page": 100}
                 )
 
-                if not isinstance(assignments, dict) or "error" not in assignments:
-                    for assignment in assignments if isinstance(assignments, list) else []:
-                        assignment["_course_name"] = course_name
-                        all_assignments.append(assignment)
+                if not isinstance(assignments, list):
+                    unchecked_courses.append(fence_untrusted_inline(course_name, "course name"))
+                    continue
+
+                for assignment in assignments:
+                    assignment["_course_name"] = course_name
+                    all_assignments.append(assignment)
+
+            if unchecked_courses:
+                unchecked_list = ", ".join(unchecked_courses)
+                if len(unchecked_courses) == len(courses):
+                    return f"Error fetching assignments: could not check any courses ({unchecked_list})."
+                output_lines.append(f"Partial results: could not check assignments for {unchecked_list}.\n")
+                if not all_assignments:
+                    output_lines.append("No assignments were returned for the courses checked.")
+                    return "\n".join(output_lines)
 
             assignments = all_assignments
 
@@ -314,9 +395,11 @@ def register_student_tools(mcp: FastMCP) -> None:
         for assignment in assignments:
             submission = assignment.get("submission")
             is_submitted = submission and submission.get("submitted_at") is not None
-            is_external_tool = "external_tool" in assignment.get("submission_types", [])
+            submission_types = assignment.get("submission_types") or []
+            is_external_tool = "external_tool" in submission_types
 
-            if submission and submission.get("missing") and not is_external_tool:
+            is_excused = submission and submission.get("excused")
+            if submission and submission.get("missing") and not (is_excused or is_external_tool):
                 # Trust Canvas's explicit status, including manual missing
                 # overrides on graded/submitted work or work not yet due.
                 missing.append((assignment, "MISSING"))
@@ -326,11 +409,11 @@ def register_student_tools(mcp: FastMCP) -> None:
                 external_tools.append(assignment)
             else:
                 # No timestamp does not imply an outstanding obligation.
-                if submission and submission.get("excused"):
+                if is_excused:
                     status = "EXCUSED"
                 elif submission and submission.get("workflow_state") == "graded":
                     status = "GRADED"
-                elif assignment.get("submission_types") in (["on_paper"], ["none"]):
+                elif submission_types in (["on_paper"], ["none"], ["not_graded"]):
                     status = "NO ONLINE SUBMISSION REQUIRED"
                 else:
                     status = "NOT SUBMITTED"
@@ -418,40 +501,20 @@ def register_student_tools(mcp: FastMCP) -> None:
         for course in courses:
             name = course.get("name", "Unnamed Course")
             course_code = course.get("course_code", "")
-
-            # Get enrollment data (grades)
-            enrollments = course.get("enrollments", [])
-            if enrollments:
-                enrollment = enrollments[0]  # Student typically has one enrollment per course
-
-                # Current score
-                current_score = enrollment.get("computed_current_score")
-                final_score = enrollment.get("computed_final_score")
-                current_grade = enrollment.get("computed_current_grade", "N/A")
-
-                # Format grade info
-                if current_score is not None:
-                    grade_info = f"{current_grade} ({current_score:.1f}%)"
-                elif final_score is not None:
-                    grade_info = f"{final_score:.1f}%"
-                else:
-                    grade_info = "No grade yet"
-
-                output_lines.append(
-                    f"• {course_code}: {name}\n"
-                    f"  Current Grade: {grade_info}\n"
-                )
-            else:
-                output_lines.append(
-                    f"• {course_code}: {name}\n"
-                    f"  Current Grade: No enrollment data\n"
-                )
+            output_lines.append(
+                f"• {course_code}: {name}\n"
+                f"  Current Grade: {_course_grade_info(course)}\n"
+            )
 
         return "\n".join(output_lines)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
     async def get_my_todo_items() -> str:
-        """Get your Canvas TODO list."""
+        """Get the narrower Canvas dashboard TODO feed.
+
+        For "What do I have to do today?", use list_planner_items: it also
+        includes instructor-created reading Pages with to-do dates.
+        """
         todos = await fetch_all_paginated_results(
             "/users/self/todo",
             params={"per_page": 100}
