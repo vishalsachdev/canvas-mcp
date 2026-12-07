@@ -222,6 +222,44 @@ async def test_gallery_pagination_keeps_course_scope_and_limit(wrong_gallery):
     assert len(seen) == 1
 
 
+async def test_gallery_pagination_keeps_the_scroller_url_query():
+    """The scroller URL's own query selects the gallery; page fields are added to it."""
+    first = (
+        '<li class="galleryItem" aria-setsize="2">'
+        '<a class="item_link" href="/media/t/1_first/678">Lecture</a></li>'
+        '<script>startEndlessScroller("channelGallery", '
+        '"/gallery-page?channelId=678&amp;sort=recent&amp;page=9");</script>'
+    )
+    seen = []
+
+    def handler(request):
+        seen.append(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "content": [
+                    {
+                        "content": '<li class="galleryItem" aria-setsize="2">'
+                        '<a class="item_link" href="/media/t/0_second/678">Lecture</a></li>'
+                    }
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        entries, _ = await session_for(client, first).list_entries(max_entries=2)
+
+    assert [e.entry_id for e in entries] == ["1_first", "0_second"]
+    assert len(seen) == 1
+    assert seen[0].path == "/gallery-page"
+    assert sorted(seen[0].params.multi_items()) == [
+        ("channelId", "678"),
+        ("format", "ajax"),
+        ("page", "2"),
+        ("sort", "recent"),
+    ]
+
+
 def test_missing_captions_are_an_error_not_an_empty_transcript():
     with pytest.raises(kaltura.KalturaIntegrationError, match="No ready caption"):
         kaltura._choose_caption([], "en")

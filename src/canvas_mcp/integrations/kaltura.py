@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, urljoin, urlsplit
 
 import httpx
 
@@ -512,6 +512,15 @@ class KalturaMediaGallerySession:
         if not match:
             return list(unique.values())[:max_entries], total
         ajax_url = urljoin(self.channel_url, html.unescape(match.group("url")))
+        # httpx replaces a URL's query when params is given, so carry the
+        # scroller URL's own query (gallery selector, sort) into params.
+        scroller = urlsplit(ajax_url)
+        scroller_query = [
+            (key, value)
+            for key, value in parse_qsl(scroller.query, keep_blank_values=True)
+            if key not in ("format", "page")
+        ]
+        ajax_url = scroller._replace(query="").geturl()
 
         page = 2
         while len(unique) < max_entries:
@@ -520,7 +529,7 @@ class KalturaMediaGallerySession:
                 "GET",
                 ajax_url,
                 allowed_origins={self.kaf_origin},
-                params={"format": "ajax", "page": page},
+                params=[*scroller_query, ("format", "ajax"), ("page", str(page))],
                 headers={
                     "Referer": self.channel_url,
                     "X-Requested-With": "XMLHttpRequest",
