@@ -17,7 +17,7 @@ Contents:
 - `project-history.md` — completed Current Focus / Roadmap / Backlog items as of 2026-09-30.
 - `architecture.md` — design reference.
 - `release-checklist.md` — version bump and publish steps.
-- `issue-triage/` — daily triage briefs (tracked; see the privacy rule in `CLAUDE.md`).
+- `issue-triage/` — daily triage briefs (gitignored, local-only). The tracked cutoff is `triage-cutoff.txt`.
 - `best-practices.md` — internal working notes.
 - `research-appservice-mcp-entra.md` — Azure App Service + Entra research notes.
 - `ops-hosted.local.md` *(gitignored, operator-only)* — hosted endpoint/auth/deploy runbook, incl. the **mcp-remote OAuth re-auth/hang troubleshooting** (#146).

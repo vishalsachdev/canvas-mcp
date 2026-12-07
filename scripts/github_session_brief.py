@@ -45,7 +45,6 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
-import glob
 import json
 import os
 import re
@@ -278,9 +277,19 @@ def fetch_discussions(repo: str, now: dt.datetime, deadline: Deadline) -> list[s
     return lines
 
 
-def newest_triage_brief(root: str) -> str | None:
-    briefs = sorted(glob.glob(os.path.join(root, "internal", "issue-triage", "*.md")))
-    return os.path.relpath(briefs[-1], root) if briefs else None
+def triage_cutoff(root: str) -> str | None:
+    """The UTC timestamp in ``internal/triage-cutoff.txt``, or None if it is missing.
+
+    This is the triage routine's cutoff. Briefs under ``internal/issue-triage/``
+    are gitignored and are not read here.
+    """
+    path = os.path.join(root, "internal", "triage-cutoff.txt")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read().strip()
+    except OSError:
+        return None
+    return text or None
 
 
 def build_brief(root: str, deadline: Deadline | None = None) -> str:
@@ -313,9 +322,13 @@ def build_brief(root: str, deadline: Deadline | None = None) -> str:
     except Exception as exc:  # noqa: BLE001
         sections += ["**Discussions**", f"- could not fetch: {exc}", ""]
 
-    brief = newest_triage_brief(root)
-    if brief:
-        sections.append(f"Newest daily triage brief: `{brief}` (the routine's own read of recent activity).")
+    cutoff = triage_cutoff(root)
+    if cutoff:
+        sections.append(
+            f"Triage cutoff: `{cutoff}` (`internal/triage-cutoff.txt`). "
+            "Activity newer than this has not been written up. Daily briefs are "
+            "local-only under gitignored `internal/issue-triage/`."
+        )
         sections.append("")
 
     if not (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")):

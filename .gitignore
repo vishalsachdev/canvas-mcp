@@ -119,10 +119,10 @@ internal/*
 !internal/research-appservice-mcp-entra.md
 !internal/dev-reference.md
 !internal/project-history.md
-# Daily triage briefs stay tracked: the routine reads the newest prior brief to
-# compute its cutoff, so untracking them breaks continuity. They must not name
-# external collaborators' institutional affiliations or evaluation status.
-!internal/issue-triage/
+# Daily triage briefs are local-only. Tracking them kept leaking collaborator
+# and security details into this public repo. The routine's cutoff is the
+# single timestamp in triage-cutoff.txt, which stays tracked.
+!internal/triage-cutoff.txt
 # Deliberately public engineering evidence, outside the Pages website root.
 !internal/overhaul/
 internal/overhaul/*
