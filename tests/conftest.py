@@ -70,6 +70,23 @@ def mock_fetch_paginated():
 
 
 @pytest.fixture
+def no_existing_grades():
+    """Report every student a grading tool reads as having no grade yet.
+
+    For tests of other grading behaviour; tests/tools/test_existing_grades.py
+    covers the read itself.
+    """
+    async def ungraded(endpoint, params=None, **kwargs):
+        assignment = int(params["assignment_ids[]"][0])
+        return [{"user_id": int(u), "assignment_id": assignment, "score": None}
+                for u in params["student_ids[]"]]
+
+    with patch('canvas_mcp.core.existing_grades.fetch_all_paginated_results',
+               new_callable=AsyncMock, side_effect=ungraded) as mock:
+        yield mock
+
+
+@pytest.fixture
 def mock_course_id_resolver():
     """Mock course ID resolver."""
     with patch('canvas_mcp.core.cache.get_course_id') as mock:

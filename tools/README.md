@@ -1344,6 +1344,15 @@ assessment; check Canvas before retrying.
 - `user_id`: Student ID
 - `rubric_assessment`: JSON with criterion ratings
 - `comment` (optional): Student-visible feedback; omit unless explicitly requested
+- `replace_existing` (optional): Replace a grade the student already has (default: false). See below.
+
+The tool reads the student's current grade before submitting. If the student
+already has a score or is excused, it submits nothing and says what is there,
+unless `replace_existing` is true. One kind of score is replaced without
+asking, and the result says so: a score Canvas entered itself, with no grader,
+once the student has submitted after it (for example the missing-submission
+policy's zero, before late work arrived). A grade a person entered always needs
+`replace_existing`.
 
 ---
 
@@ -1368,6 +1377,16 @@ Grade multiple submissions concurrently.
 - `dry_run` (optional): If true, analyze but don't submit grades (default: false)
 - `max_concurrent` (optional): Maximum concurrent grading operations (default: 5)
 - `rate_limit_delay` (optional): Delay between batches in seconds (default: 1.0)
+- `replace_existing` (optional): Replace grades students already have (default: false)
+
+Before any grade is sent, including in a dry run, the tool reads every listed
+student's current grade. If any of them already has a score or is excused, it
+submits nothing and lists them, unless `replace_existing` is true. A score
+Canvas entered itself, with no grader, is replaced without asking once the
+student has submitted after it (for example the missing-submission policy's
+zero, before late work arrived), and the line says what it replaced. A grade a
+person entered always needs `replace_existing`. Large classes are read 100
+students at a time, the most Canvas accepts per request.
 
 **Example Usage - Rubric Grading:**
 ```

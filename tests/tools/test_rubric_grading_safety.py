@@ -38,6 +38,7 @@ async def test_precheck_failure_never_writes(bulk, assignment):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_existing_grades")
 @pytest.mark.parametrize('bulk', [False, True])
 @pytest.mark.parametrize('score', [None, 99, 5])
 async def test_grade_outcome_uses_canvas_score_and_ignored_criteria(bulk, score):

@@ -12,6 +12,8 @@ from mcp.types import ToolAnnotations
 from ..core.cache import get_course_code, get_course_id
 from ..core.client import fetch_all_paginated_results, make_canvas_request
 from ..core.dates import format_date, parse_date
+from ..core.existing_grades import read_existing_grades, replacement_note
+from ..core.existing_grades import refusal as existing_grade_refusal
 from ..core.guarded_edit import BodyGuard, run_guarded_write, validate_guard
 from ..core.raw_dates import assignment_raw_dates, render_raw_dates
 from ..core.tool_results import FULL_CONTENT_TOOL_META
@@ -1323,7 +1325,8 @@ def register_educator_assignment_tools(mcp: FastMCP) -> None:
         grades: dict[str, Any],
         dry_run: bool = False,
         max_concurrent: int = 5,
-        rate_limit_delay: float = 1.0
+        rate_limit_delay: float = 1.0,
+        replace_existing: bool = False
     ) -> str:
         """Grade multiple submissions efficiently with concurrent processing.
 
@@ -1342,6 +1345,15 @@ def register_educator_assignment_tools(mcp: FastMCP) -> None:
             dry_run: If True, validate without submitting (default: False)
             max_concurrent: Max concurrent grading operations (default: 5)
             rate_limit_delay: Delay between batches in seconds (default: 1.0)
+            replace_existing: Replace grades students already have (default:
+                False). The tool reads current grades first and, unless this is
+                True, submits nothing if any student already has a score or is
+                excused. A score Canvas entered itself, with no grader, once
+                the student has submitted after it (such as a missing-work
+                zero before late work arrived) is replaced either way and
+                reported. Set
+                it only after the instructor agrees to replace the grades the
+                refusal lists.
         """
         if id_error := numeric_id_error(assignment_id=assignment_id):
             return id_error
@@ -1388,6 +1400,12 @@ def register_educator_assignment_tools(mcp: FastMCP) -> None:
                     "3. Re-run dry_run=True after correcting the configuration\n"
                 )
 
+        existing = await read_existing_grades(course_id, assignment_id_str, list(grades))
+        if isinstance(existing, str):
+            return f"Error: {existing}; no grades were submitted."
+        if not replace_existing and (refused := existing_grade_refusal(existing)):
+            return refused
+
         # Statistics tracking
         stats = {
             "total": len(grades),
@@ -1423,7 +1441,7 @@ def register_educator_assignment_tools(mcp: FastMCP) -> None:
                     # permanent and appended, and an instructor who dry-runs
                     # first (as the bulk-grading skill instructs) would
                     # otherwise get no warning that one is about to post (#235).
-                    comment_note = (
+                    comment_note = replacement_note(existing[user_id]) + (
                         f" AND post this student-visible comment: {grade_info['comment']!r}"
                         if grade_info.get("comment") else ""
                     )
@@ -1502,6 +1520,7 @@ def register_educator_assignment_tools(mcp: FastMCP) -> None:
                 return {
                     "status": "success",
                     "user_id": user_id,
+                    "message": "Graded" + replacement_note(existing[user_id]),
                     "grade": response.get("grade", "N/A")
                 }
 
