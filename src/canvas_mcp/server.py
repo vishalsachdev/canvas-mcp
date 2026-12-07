@@ -57,6 +57,7 @@ from .tools import (
     register_educator_page_crud_tools,
     register_enrollment_tools,
     register_group_creation_tools,
+    register_media_gallery_tools,
     register_page_tools,
     register_peer_review_comment_tools,
     register_peer_review_tools,
@@ -462,6 +463,7 @@ def register_all_tools(mcp: FastMCP, role: str = "all") -> None:
     register_shared_module_tools(mcp)
     register_shared_file_tools(mcp)
     register_shared_messaging_tools(mcp)
+    register_media_gallery_tools(mcp)
     register_discovery_tools(mcp)
     # Caller-scoped identity: needs no roster permission, so every profile gets it.
     register_self_identity_tools(mcp)

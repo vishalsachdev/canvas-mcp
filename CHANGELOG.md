@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `list_planner_items` exposes the complete local-day workload, including instructor-created reading Pages and ungraded discussions with to-do dates, with deadlines, scheduling, and completion labelled separately.
+- Optional `list_course_media` and `get_media_transcript` tools for existing captions in Canvas-authenticated Kaltura LTI 1.3 Media Galleries. Off by default (`KALTURA_ENABLED`); trusted KAF origin and institution-specific tool ID are configurable. Temporary sessions stay in memory, media text is fenced, and redirects and response sizes are bounded.
 
 ### Changed
 
