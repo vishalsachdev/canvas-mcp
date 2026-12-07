@@ -193,6 +193,28 @@ class TestStudentTools:
         assert "12.5% (final score: ungraded work counts as zero)" in result
 
     @pytest.mark.asyncio
+    async def test_course_grades_prefers_a_current_score_over_an_earlier_final_only_row(self):
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Chemistry",
+                    "course_code": "CHM-1",
+                    "enrollments": [
+                        {"type": "student", "computed_final_score": 0.0},
+                        {
+                            "type": "student",
+                            "computed_current_score": 88.0,
+                            "computed_current_grade": "B+",
+                            "computed_final_score": 40.0,
+                        },
+                    ],
+                }
+            ]
+        )
+        assert "Current Grade: B+ (88.0%)" in result
+        assert "final score" not in result
+
+    @pytest.mark.asyncio
     async def test_course_grades_for_a_course_taught_not_taken(self):
         result = await self._course_grades(
             [
