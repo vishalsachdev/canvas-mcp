@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `list_planner_items` exposes the complete local-day workload, including instructor-created reading Pages and ungraded discussions with to-do dates, with deadlines, scheduling, and completion labelled separately.
+- Optional `list_course_media` and `get_media_transcript` tools for existing captions in Canvas-authenticated Kaltura LTI 1.3 Media Galleries. Off by default (`KALTURA_ENABLED`); trusted KAF origin and institution-specific tool ID are configurable. Temporary sessions stay in memory, media text is fenced, and redirects and response sizes are bounded.
+
+### Changed
+
+- **Grading tools no longer replace a grade without saying so.** `bulk_grade_submissions` and `grade_with_rubric` used to send the new grade without reading the old one, so a bulk run silently replaced grades a TA or instructor had already entered. Both now read the current grades first, including in a dry run. If a student already has a score or is excused, nothing is submitted and the refusal lists what is there; pass `replace_existing: true` to replace those grades. A score Canvas entered itself, with no grader, is replaced without asking once the student has submitted after it (such as the missing-submission policy's zero, before late work arrived), and the result names each one it replaced; a grade a person entered always needs `replace_existing`. A run that cannot read the current grades submits nothing. Classes are read 100 students at a time, the most Canvas accepts per request. The TypeScript code API's grading functions (`bulkGrade`, `gradeWithRubric`, `bulkGradeDiscussion`) are not covered yet.
 
 ### Fixed
 

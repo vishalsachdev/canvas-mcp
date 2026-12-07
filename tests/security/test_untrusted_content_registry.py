@@ -25,6 +25,7 @@ from canvas_mcp.server import register_all_tools
 def _all_feature_gated_tools_enabled(monkeypatch):
     """Make the registry gate see every optional tool profile."""
     monkeypatch.setenv("EXECUTE_TYPESCRIPT_ENABLED", "true")
+    monkeypatch.setenv("KALTURA_ENABLED", "true")
     monkeypatch.setenv(
         "STUDENT_WRITE_TOOLS", ",".join(sorted(STUDENT_WRITE_TOOL_NAMES))
     )

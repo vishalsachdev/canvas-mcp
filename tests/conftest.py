@@ -21,6 +21,7 @@ def reset_config_between_tests(monkeypatch):
     override this through their own fixture.
     """
     monkeypatch.setenv("ACCESSIBILITY_CHECKERS", "ufixit")
+    monkeypatch.setenv("KALTURA_ENABLED", "false")
     reset_config()
     yield
     reset_config()
@@ -66,6 +67,23 @@ def mock_fetch_paginated():
     """Mock paginated fetch function."""
     with patch('canvas_mcp.core.client.fetch_all_paginated_results') as mock:
         mock.return_value = AsyncMock()
+        yield mock
+
+
+@pytest.fixture
+def no_existing_grades():
+    """Report every student a grading tool reads as having no grade yet.
+
+    For tests of other grading behaviour; tests/tools/test_existing_grades.py
+    covers the read itself.
+    """
+    async def ungraded(endpoint, params=None, **kwargs):
+        assignment = int(params["assignment_ids[]"][0])
+        return [{"user_id": int(u), "assignment_id": assignment, "score": None}
+                for u in params["student_ids[]"]]
+
+    with patch('canvas_mcp.core.existing_grades.fetch_all_paginated_results',
+               new_callable=AsyncMock, side_effect=ungraded) as mock:
         yield mock
 
 

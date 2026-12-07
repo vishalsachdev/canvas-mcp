@@ -157,7 +157,9 @@ def _own_student_enrollment(enrollments: Any) -> dict[str, Any] | None:
     A course lists every enrollment the caller has in it: a second section, or a
     TA or observer role beside the student one. Only a student enrollment
     carries the caller's own scores, so the first entry is not always the right
-    one. Among student enrollments, one that has a score is preferred.
+    one. Among student enrollments, one with a current score is preferred, then
+    one with only a final score: a section row that carries just a final score
+    must not hide another row's current grade.
     """
     rows = [e for e in enrollments or [] if isinstance(e, dict)]
     students = [
@@ -165,12 +167,10 @@ def _own_student_enrollment(enrollments: Any) -> dict[str, Any] | None:
         for e in rows
         if e.get("type") == "student" or e.get("role") == "StudentEnrollment"
     ]
-    for enrollment in students:
-        if (
-            enrollment.get("computed_current_score") is not None
-            or enrollment.get("computed_final_score") is not None
-        ):
-            return enrollment
+    for field in ("computed_current_score", "computed_final_score"):
+        for enrollment in students:
+            if enrollment.get(field) is not None:
+                return enrollment
     return students[0] if students else None
 
 
