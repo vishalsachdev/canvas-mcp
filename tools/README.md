@@ -97,7 +97,7 @@ Check your submission status across assignments.
 "What haven't I turned in yet?"
 ```
 
-**Returns:** Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded. The last group distinguishes graded, excused, and no-online-submission-required work from work not yet submitted; a missing timestamp alone does not mean work is missing.
+**Returns:** Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded. The last group distinguishes graded, excused, and no-online-submission-required work from work not yet submitted; a missing timestamp alone does not mean work is missing. An all-course check names any courses it could not check and marks the results as partial. If no courses could be checked, it returns an error.
 
 ---
 
@@ -209,6 +209,28 @@ One calendar event in full, including description and address.
 
 **Parameters:**
 - `event_id` (required): Numeric calendar event ID
+
+---
+
+#### `list_planner_items`
+Use for **"What do I have to do today?"** Complete planner coverage across your
+courses: assignment deadlines, instructor-created reading Pages and ungraded
+discussions with to-do dates, personal planner notes, and other planner types.
+Each item is labelled by kind, with course, schedule, completion/submission
+status, ID, and link. A Page to-do is not an assignment-submission deadline.
+
+**Parameters:**
+- `start_date` (optional): YYYY-MM-DD or timestamp with an offset; defaults to local midnight today
+- `end_date` (optional): Inclusive YYYY-MM-DD or exclusive timestamp with an offset
+- `days` (optional): Whole local days from start when end is omitted, default 1, max 366
+- `course_identifier` (optional): Course code or Canvas ID
+- `timezone` (optional): IANA zone such as America/Los_Angeles; defaults to your Canvas profile time zone
+- `incomplete_only` (optional): Exclude completed/submitted/excused work; default false shows all items with status
+
+Fetches every page, handles daylight-saving transitions, includes earlier items
+today, and reports errors rather than claiming an empty workload. The narrower
+`get_my_todo_items`, `get_my_upcoming_assignments`, and `list_planner_notes` tools
+do not replace this daily workload listing.
 
 ---
 
@@ -567,7 +589,10 @@ View your current grades across all enrolled courses.
 "Show me how I'm doing in all my courses"
 ```
 
-**Returns:** Current grade, percentage, and enrollment status for each course.
+**Returns:** For each course, the current grade from your student enrollment: letter and
+percentage, the percentage alone when the course has no letter scheme, or why there is
+none (the instructor hides totals from students, nothing is graded yet, or you are not
+enrolled as a student).
 
 #### `get_my_assignment_scores`
 List your score and status on every assignment in one course, grouped by
