@@ -205,6 +205,9 @@ WRITES = [
     "/opt/homebrew/bin/g* pr merge 5",
     "/opt/homebrew/bin/{gh,} pr merge 5",
     "printf '5\\n' | xargs /opt/homebrew/bin/g? pr merge",
+    # review round 4 on the hook: a wrapper can launch gh more than once
+    "find . -prune -exec gh version {} + -exec gh pr merge 5 {} +",
+    "find . -maxdepth 0 -exec gh pr view 5 \\; -exec gh pr merge 5 \\;",
     # a gh command the shell splitter cannot parse must still ask
     "gh pr merge 5 'unterminated",
 ]

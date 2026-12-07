@@ -429,7 +429,8 @@ def decide(command: str) -> str | None:
                     reason = _env_reason(direct, strict=True) or _classify(
                         rest[n + 1 :]
                     )
-                    break
+                    if reason:
+                        break  # a wrapper such as find can launch gh many times
             if not reason and any(os.path.basename(w) in SHELL_RUNNERS for w in rest):
                 for word in rest[1:]:
                     if not word.startswith("-") and not _is_gh(word):
