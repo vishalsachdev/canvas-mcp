@@ -41,6 +41,10 @@ SHELL_RUNNERS = {
     "parallel", "script",
 }  # fmt: skip
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
+INTERPRETERS = {"node", "ruby", "perl", "php", "osascript", "deno", "bun"}
+SOURCE_WORDS = {"eval", "source", "."}
+PIPES = {"|", "|&"}
 DECLARE_WORDS = {"export", "declare", "typeset", "local", "readonly"}
 # Environment names that may sit directly before a gh read.
 SAFE_ENV = {
@@ -167,18 +171,30 @@ def _flatten(text: str) -> tuple[str, list[str]]:
     return "".join(out), inner
 
 
-def _segments(text: str) -> list[list[str]]:
-    """Split flattened shell text into simple commands, as word lists."""
+def _segments(text: str) -> list[tuple[str, list[str]]]:
+    """Split flattened shell text into simple commands.
+
+    Each item is the operator that came before the command and its words. A
+    redirection does not end a command: its target is dropped and the words
+    that follow stay with the same command.
+    """
     lexer = shlex.shlex(text, posix=True, punctuation_chars=OPERATOR_CHARS)
     lexer.whitespace_split = True
     lexer.commenters = ""
-    segments: list[list[str]] = [[]]
+    segments: list[tuple[str, list[str]]] = [("", [])]
+    skip_target = False
     for token in lexer:
         if token and all(c in OPERATOR_CHARS for c in token):
-            segments.append([])
+            if "<" in token or ">" in token:
+                skip_target = True
+            else:
+                segments.append((token, []))
+                skip_target = False
+        elif skip_target:
+            skip_target = False
         else:
-            segments[-1].append(token)
-    return [s for s in segments if s]
+            segments[-1][1].append(token)
+    return [(op, words) for op, words in segments if words]
 
 
 def _is_gh(word: str) -> bool:
@@ -259,7 +275,7 @@ def _classify(args: list[str]) -> str | None:
     while i < len(args) and args[i].startswith("-"):
         skip = _skip_repo_flag(args, i)
         if skip is None:
-            if args[i] in ("--help", "--version"):
+            if args[i] in ("--help", "--version") and i == len(args) - 1:
                 return None
             return f"gh {args[i]}: unknown global flag"
         i = skip
@@ -279,7 +295,7 @@ def _classify(args: list[str]) -> str | None:
         skip = _skip_repo_flag(rest, j)
         if skip is not None:
             j = skip
-        elif rest[j] == "--help":
+        elif rest[j] == "--help" and j == len(rest) - 1:
             return None
         elif rest[j].startswith("-"):
             return f"gh {top} {rest[j]}: flag before the subcommand"
@@ -289,8 +305,8 @@ def _classify(args: list[str]) -> str | None:
     if sub is None:
         return None  # `gh pr` prints the group's help
     after = rest[j + 1 :]
-    if after[:1] == ["--help"]:
-        return None
+    if after == ["--help"]:
+        return None  # help for one subcommand; a later flag could turn it off
     if top == "auth" and sub == "status":
         for a in after:
             if a.startswith("-") and a.partition("=")[0] not in AUTH_STATUS_FLAGS:
@@ -299,6 +315,40 @@ def _classify(args: list[str]) -> str | None:
     if sub in READS.get(top, ()):
         return None
     return f"gh {top} {sub} is not a known read"
+
+
+def _runs_code(name: str) -> bool:
+    return name in SHELLS or name in INTERPRETERS or name.startswith("python")
+
+
+def _feeds_interpreter(op: str, rest: list[str], inner_gh: bool) -> str | None:
+    """Reason to ask when gh output would be executed, or None.
+
+    Covers `gh ... | bash`, `gh ... | xargs sh -c`, `eval "$(gh ...)"`,
+    `bash <(gh ...)` and `bash -c "$(gh ...)"`. A pipe into an interpreter that
+    was given its own program (`python3 -c ...`, `jq`) only passes data.
+    """
+    name = os.path.basename(rest[0])
+    args = rest[1:]
+    if op in PIPES:
+        if _runs_code(name):
+            positional = [a for a in args if not a.startswith("-")]
+            own_program = any(a in ("-c", "-e", "-m") for a in args)
+            if not positional and not own_program:
+                return f"gh output is piped into {name}"
+        if name == "xargs" and any(_runs_code(os.path.basename(a)) for a in args):
+            return "gh output is passed to an interpreter through xargs"
+    if not inner_gh:
+        return None
+    if name in SOURCE_WORDS and any(SUBST in a for a in args):
+        return f"gh output is run by {name}"
+    if _runs_code(name):
+        first_positional = next((a for a in args if not a.startswith("-")), None)
+        for n, a in enumerate(args):
+            after_flag = n > 0 and args[n - 1] in ("-c", "-e")
+            if a == SUBST and (after_flag or a is first_positional):
+                return f"gh output is run by {name}"
+    return None
 
 
 def _env_reason(assignments: list[str], strict: bool) -> str | None:
@@ -334,8 +384,9 @@ def decide(command: str) -> str | None:
         if reason:
             return reason
     saw_gh = mentions_gh
+    inner_gh = any(GH_WORD.search(x) for x in inner)
     loose: list[str] = []
-    for words in segments:
+    for op, words in segments:
         direct: list[str] = []
         k = 0
         while k < len(words):
@@ -348,7 +399,9 @@ def decide(command: str) -> str | None:
         if not rest or rest[0] in DECLARE_WORDS:
             loose += direct + [w for w in rest[1:] if ASSIGNMENT.match(w)]
             continue
-        reason = None
+        reason = _feeds_interpreter(op, rest, inner_gh) if saw_gh else None
+        if reason:
+            return reason
         if _is_gh(rest[0]):
             saw_gh = True
             reason = _env_reason(direct, strict=True) or _classify(rest[1:])
