@@ -32,9 +32,9 @@ Reduce tool overhead by setting a role-based profile. Only tools relevant to the
 
 ```
 # In .env:
-CANVAS_ROLE=student    # 51 tools by default (student + shared), 62 with every student write tool enabled
-CANVAS_ROLE=educator   # 96 tools by default, 98 with every gated tool enabled
-CANVAS_ROLE=all        # Default profile; 115 tools by default, 128 with all feature-gated tools enabled
+CANVAS_ROLE=student    # 52 tools by default (student + shared), 65 with every optional tool enabled
+CANVAS_ROLE=educator   # 96 tools by default, 100 with every gated tool enabled
+CANVAS_ROLE=all        # Default profile; 116 tools by default, 131 with all feature-gated tools enabled
 ```
 
 Or via CLI flag: `canvas-mcp-server --role student` (CLI flag takes precedence over env var).
@@ -70,6 +70,7 @@ before every call and refuse other groups even when Canvas would allow the read.
 | `list_calendar_events` | Calendar across courses, personal and group calendars: events and due dates |
 | `get_calendar_event` | One calendar event in full |
 | `list_planner_notes` | Your own planner notes (personal to-dos) in a date window |
+| `list_planner_items` | Complete daily workload: assignment deadlines, instructor-created Pages and ungraded discussions scheduled through to-do dates, personal notes and other planner items. Defaults to the whole current day in your Canvas profile time zone. Prefer for "What do I have to do today?"; labels deadlines and scheduled to-dos separately. Fetches every page; optional course, timezone, and incomplete-only filters. |
 | `find_message_recipients` | Find instructors, TAs or classmates you can message in a course, with their user IDs (non-staff names pseudonymised while anonymization is on, and a name search then returns staff only) |
 
 ### Student Write Tools (off by default)
@@ -212,6 +213,23 @@ Content access tools available to all authenticated users.
 | `list_discussion_entries` | Posts in a discussion. Previews by default and says so; `include_full_content=True` returns every post (and every reply with `include_replies=True`) complete |
 | `post_discussion_entry` | Add a discussion post |
 | `reply_to_discussion_entry` | Reply to a post |
+
+### Optional Kaltura Media Gallery
+
+`KALTURA_ENABLED=true` adds `list_course_media` and `get_media_transcript` to
+all role profiles. They are absent by default. Configure `KALTURA_KAF_URL` as
+the institution's trusted HTTPS KAF origin, and supply its Canvas external-tool
+ID through `KALTURA_EXTERNAL_TOOL_ID` or the call's `external_tool_id`.
+Use `list_course_media(course_identifier)` to find entry IDs, then
+`get_media_transcript(course_identifier, entry_id)` to read existing captions.
+`include_timestamps=True` returns WebVTT; the default is plain text.
+Titles and transcripts are untrusted data and are fenced. No Kaltura password,
+admin secret or browser cookies are needed. Temporary LTI/cookie/playback
+sessions remain in memory and close after each call. Access follows the caller's
+Canvas launch and Kaltura permissions. Missing captions are an error; these
+tools do not transcribe audio. Supported scope is the HTML-based KAF Media Gallery
+LTI 1.3 flow, not every external service linked in Canvas. See `tools/README.md`.
+The optional adapter adds two tools to each profile's maximum count.
 
 ### Learning Designer Tools
 Course design, quality assurance, and WCAG-oriented accessibility review.
@@ -494,6 +512,7 @@ Some Canvas API endpoints have bugs or limitations that prevent certain operatio
 - Use `bulk_grade_submissions` with `max_concurrent: 5` for grading
 - `rate_limit_delay` is seconds between batches (default `1.0`)
 - `execute_typescript` (only if the operator enabled it) suits 30+ items needing custom per-item logic; it has no preview/confirm step, so get explicit approval first
+- `bulk_grade_submissions` and `grade_with_rubric` refuse to replace a grade a student already has. Show the instructor the grades the refusal lists and pass `replace_existing: true` only if they agree. A score Canvas entered itself, with no grader, is replaced without asking once the student has submitted after it (such as a missing-work zero before late work arrived), and the result says so. The TypeScript code API's grading functions do not do this check yet
 - `bulk_grade_submissions` and `fix_accessibility_issues` take `dry_run`; bulk deletes and every `send_conversation` preview on the first call and act only on a second call with the returned `confirmation_token`
 - Write tools may be absent: the operator's `ALLOWED_WRITE_TOOLS` decides which tools that change anything exist, and a hosted (HTTP) server allows none unless configured. Treat a missing write tool as the deployment's policy, tell the user, and do not look for a workaround. When tools are withheld, the server's instructions state the policy (read-only, or the allowed write tools by name)
 

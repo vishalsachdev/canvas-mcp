@@ -12,11 +12,22 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/gh_write_gate.py\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "permissions": {
     "ask": [
-      "Bash(gh:*)",
       "Bash(python -c:*)",
       "mcp__canvas-api__execute_typescript",
       "Bash(curl:*)",

@@ -427,3 +427,66 @@ async def test_course_overview_reports_failed_module_item_reads():
     assert "Modules Analyzed for Items: 2 of 3" in result
     assert "items could not be read for 1 module(s)" in result
     assert "Total Items Analyzed: 2" in result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("successful_result", ["submission", "empty", "failed", "all_empty"])
+async def test_all_course_submission_status_discloses_unchecked_courses(successful_result: str):
+    from fastmcp import Client, FastMCP
+
+    from canvas_mcp.tools.student_tools import register_student_tools
+
+    mcp = FastMCP("test")
+    register_student_tools(mcp)
+    courses = [{"id": 1, "course_code": "TEST101"}, {"id": 2, "course_code": "TEST202"}]
+    assignment = {
+        "id": 1, "name": "Checked homework", "submission_types": ["online_upload"],
+        "submission": {"missing": True},
+    }
+
+    def failed_assignment_page(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("page") == "1":
+            link = f'<{BASE}/courses/2/assignments?page=2>; rel="next"'
+            return httpx.Response(200, json=[dict(assignment, name="Unchecked homework")], headers={"Link": link})
+        return httpx.Response(403, json={"errors": [{"message": "forbidden"}]})
+
+    fake = FakeCanvas({
+        ("GET", "/courses"): lambda _: httpx.Response(200, json=courses),
+        ("GET", "/courses/1/assignments"): lambda _: (
+            httpx.Response(403, json={"errors": [{"message": "forbidden"}]})
+            if successful_result == "failed"
+            else httpx.Response(200, json=[assignment] if successful_result == "submission" else [])
+        ),
+        ("GET", "/courses/2/assignments"): (
+            (lambda _: httpx.Response(200, json=[]))
+            if successful_result == "all_empty" else failed_assignment_page
+        ),
+    })
+
+    async def read_tool() -> str:
+        async with Client(mcp) as client:
+            result = await client.call_tool("get_my_submission_status", {})
+        return result.content[0].text
+
+    result = await _run(fake, read_tool)
+    if successful_result == "all_empty":
+        assert result == "No assignments found."
+        return
+
+    assert "No assignments found." not in result
+    assert "Unchecked homework" not in result
+    assert "TEST202" in result
+    assert fake.calls() == [
+        ("GET", "/courses"), ("GET", "/courses/1/assignments"),
+        ("GET", "/courses/2/assignments"), ("GET", "/courses/2/assignments"),
+    ]
+    if successful_result == "failed":
+        assert result.startswith("Error fetching assignments")
+        assert "TEST101" in result
+    else:
+        assert "Partial results" in result
+        if successful_result == "submission":
+            assert "Missing Submissions (1)" in result
+            assert "Checked homework" in result
+        else:
+            assert "No assignments were returned for the courses checked." in result

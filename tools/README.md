@@ -97,7 +97,7 @@ Check your submission status across assignments.
 "What haven't I turned in yet?"
 ```
 
-**Returns:** Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded. The last group distinguishes graded, excused, and no-online-submission-required work from work not yet submitted; a missing timestamp alone does not mean work is missing.
+**Returns:** Submitted assignments, Canvas-flagged missing work, external-tool assignments, and items with no Canvas submission recorded. The last group distinguishes graded, excused, and no-online-submission-required work from work not yet submitted; a missing timestamp alone does not mean work is missing. An all-course check names any courses it could not check and marks the results as partial. If no courses could be checked, it returns an error.
 
 ---
 
@@ -209,6 +209,28 @@ One calendar event in full, including description and address.
 
 **Parameters:**
 - `event_id` (required): Numeric calendar event ID
+
+---
+
+#### `list_planner_items`
+Use for **"What do I have to do today?"** Complete planner coverage across your
+courses: assignment deadlines, instructor-created reading Pages and ungraded
+discussions with to-do dates, personal planner notes, and other planner types.
+Each item is labelled by kind, with course, schedule, completion/submission
+status, ID, and link. A Page to-do is not an assignment-submission deadline.
+
+**Parameters:**
+- `start_date` (optional): YYYY-MM-DD or timestamp with an offset; defaults to local midnight today
+- `end_date` (optional): Inclusive YYYY-MM-DD or exclusive timestamp with an offset
+- `days` (optional): Whole local days from start when end is omitted, default 1, max 366
+- `course_identifier` (optional): Course code or Canvas ID
+- `timezone` (optional): IANA zone such as America/Los_Angeles; defaults to your Canvas profile time zone
+- `incomplete_only` (optional): Exclude completed/submitted/excused work; default false shows all items with status
+
+Fetches every page, handles daylight-saving transitions, includes earlier items
+today, and reports errors rather than claiming an empty workload. The narrower
+`get_my_todo_items`, `get_my_upcoming_assignments`, and `list_planner_notes` tools
+do not replace this daily workload listing.
 
 ---
 
@@ -567,7 +589,10 @@ View your current grades across all enrolled courses.
 "Show me how I'm doing in all my courses"
 ```
 
-**Returns:** Current grade, percentage, and enrollment status for each course.
+**Returns:** For each course, the current grade from your student enrollment: letter and
+percentage, the percentage alone when the course has no letter scheme, or why there is
+none (the instructor hides totals from students, nothing is graded yet, or you are not
+enrolled as a student).
 
 #### `get_my_assignment_scores`
 List your score and status on every assignment in one course, grouped by
@@ -1319,6 +1344,15 @@ assessment; check Canvas before retrying.
 - `user_id`: Student ID
 - `rubric_assessment`: JSON with criterion ratings
 - `comment` (optional): Student-visible feedback; omit unless explicitly requested
+- `replace_existing` (optional): Replace a grade the student already has (default: false). See below.
+
+The tool reads the student's current grade before submitting. If the student
+already has a score or is excused, it submits nothing and says what is there,
+unless `replace_existing` is true. One kind of score is replaced without
+asking, and the result says so: a score Canvas entered itself, with no grader,
+once the student has submitted after it (for example the missing-submission
+policy's zero, before late work arrived). A grade a person entered always needs
+`replace_existing`.
 
 ---
 
@@ -1343,6 +1377,16 @@ Grade multiple submissions concurrently.
 - `dry_run` (optional): If true, analyze but don't submit grades (default: false)
 - `max_concurrent` (optional): Maximum concurrent grading operations (default: 5)
 - `rate_limit_delay` (optional): Delay between batches in seconds (default: 1.0)
+- `replace_existing` (optional): Replace grades students already have (default: false)
+
+Before any grade is sent, including in a dry run, the tool reads every listed
+student's current grade. If any of them already has a score or is excused, it
+submits nothing and lists them, unless `replace_existing` is true. A score
+Canvas entered itself, with no grader, is replaced without asking once the
+student has submitted after it (for example the missing-submission policy's
+zero, before late work arrived), and the line says what it replaced. A grade a
+person entered always needs `replace_existing`. Large classes are read 100
+students at a time, the most Canvas accepts per request.
 
 **Example Usage - Rubric Grading:**
 ```
@@ -3054,3 +3098,68 @@ Some Canvas API endpoints have bugs or design issues that prevent certain operat
 ## Canvas OAuth scopes
 
 For scoped Developer Key pilots, see the [endpoint scope inventory and validation matrix](oauth/README.md). This documents current API calls; it does not add OAuth infrastructure or replace personal API-token authentication.
+
+
+## Optional Kaltura Media Gallery
+
+Read course recordings and their existing captions through a Canvas LTI 1.3
+Media Gallery launch. Both tools are shared across role profiles and absent by
+default. The Canvas bearer token is used only by the existing Canvas API client;
+the KAF web session and playback KS are temporary, per-call and kept in memory.
+No Kaltura password, admin secret or browser cookie export is needed.
+
+Configure the server environment and restart the MCP client:
+
+```dotenv
+KALTURA_ENABLED=true
+KALTURA_KAF_URL=https://media.example.edu
+KALTURA_EXTERNAL_TOOL_ID=12345
+# Default caption-delivery origin; override for a supported regional deployment:
+KALTURA_CAPTION_BASE_URL=https://cfvod.kaltura.com
+```
+
+The origin and tool ID must come from your institution's actual Canvas Kaltura
+installation. Tool IDs are not portable across institutions. KAF and caption
+origin settings accept HTTPS origins without credentials, paths or queries.
+This adapter supports HTTPS on the standard port. It checks redirect targets
+before sending requests and refuses cross-origin POST replay. The caption API
+host extracted from the player must belong to `kaltura.com`; self-hosted Kaltura
+API domains and LTI 1.1 launches are not supported.
+
+### `list_course_media`
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `course_identifier` | required | Course code or numeric Canvas course ID |
+| `external_tool_id` | configured ID | Override `KALTURA_EXTERNAL_TOOL_ID` for this call |
+| `max_entries` | `100` | Maximum recordings, from 1 to 500 |
+
+Returns JSON with `courseId`, `externalToolId`, `galleryId`, `count`,
+`totalCount`, `truncated` and `entries` (entry ID, fenced title and duration).
+`truncated` is true when more recordings exist or completeness is unknown.
+
+### `get_media_transcript`
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `course_identifier` | required | Course code or numeric Canvas course ID |
+| `entry_id` | required | Entry ID from `list_course_media` |
+| `external_tool_id` | configured ID | Override `KALTURA_EXTERNAL_TOOL_ID` for this call |
+| `language_code` | `en` | Preferred caption language |
+| `include_timestamps` | `false` | Return WebVTT instead of plain text |
+
+Returns entry/gallery/track metadata and a fenced transcript. If the preferred
+language is unavailable, chooses the default or another available track and
+reports its language. Errors cover missing captions, denied access, unsupported
+launch pages and network failures; secrets and remote error bodies are not
+included. Each call has a 120-second operation timeout. HTTP responses and the
+combined segmented transcript are capped at 8 MiB, a playlist at 100 segments, and caption-track discovery at 500 tracks.
+
+This reads existing caption tracks; it does not create captions, transcribe
+uncaptioned audio, upload media or change course content. KAF HTML/player formats
+vary and may change independently of Canvas. The initial implementation comes
+from a UCSD-specific fork; automated tests use synthetic institutions. Portability
+to a second real institution remains unverified. Instructor names and personal
+information spoken in a recording remain in its transcript; the Canvas JSON
+anonymizer does not process external Kaltura text. All media text is fenced as
+untrusted content at the MCP output boundary.

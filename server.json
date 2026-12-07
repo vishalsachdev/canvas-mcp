@@ -100,6 +100,26 @@
         "description": "Accessibility checkers installed on your Canvas instance. \"ufixit\" (alias \"udoit\") registers the UFIXIT report tools; \"none\" leaves them out if your institution lacks the add-on. The built-in scanner is always available.",
         "required": false,
         "default": "ufixit"
+      },
+      "KALTURA_ENABLED": {
+        "description": "Enable optional Canvas-authenticated Kaltura Media Gallery reads. Configure the trusted KAF origin and tool ID before use.",
+        "required": false,
+        "default": "false"
+      },
+      "KALTURA_KAF_URL": {
+        "description": "Trusted institutional KAF HTTPS origin, e.g. https://media.example.edu; no path or query.",
+        "required": false,
+        "default": ""
+      },
+      "KALTURA_EXTERNAL_TOOL_ID": {
+        "description": "Institution-specific Canvas external-tool ID; no campus default. Can also be supplied per tool call.",
+        "required": false,
+        "default": ""
+      },
+      "KALTURA_CAPTION_BASE_URL": {
+        "description": "HTTPS caption-delivery origin; override only for a supported institutional endpoint.",
+        "required": false,
+        "default": "https://cfvod.kaltura.com"
       }
     }
   }

@@ -21,6 +21,7 @@ from .discussions import (
 from .enrollment import register_enrollment_tools
 from .files import register_educator_file_tools, register_shared_file_tools
 from .group_creation import register_group_creation_tools
+from .media_gallery import register_media_gallery_tools
 from .messaging import (
     register_educator_messaging_tools,
     register_shared_messaging_tools,
@@ -36,6 +37,7 @@ from .student_feed import register_student_feed_tools
 from .student_grades import register_student_grade_tools
 from .student_groups import register_student_group_tools
 from .student_messaging import register_student_messaging_tools
+from .student_planner import register_student_planner_tools
 from .student_quizzes import register_student_quiz_tools
 from .student_tools import register_student_tools
 from .student_write import register_student_write_tools
@@ -49,6 +51,7 @@ __all__ = [
     'register_discovery_tools',
     'register_enrollment_tools',
     'register_group_creation_tools',
+    'register_media_gallery_tools',
     'register_educator_assignment_tools',
     'register_educator_course_tools',
     'register_educator_discussion_tools',
@@ -73,6 +76,7 @@ __all__ = [
     'register_student_quiz_tools',
     'register_student_calendar_tools',
     'register_student_messaging_tools',
+    'register_student_planner_tools',
     'register_student_tools',
     'register_student_write_tools',
 ]

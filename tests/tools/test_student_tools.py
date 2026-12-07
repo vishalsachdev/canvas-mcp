@@ -74,6 +74,161 @@ class TestStudentTools:
             assert len(result) == 2
             assert result[0]["grades"]["current_score"] == 85.5
 
+    @staticmethod
+    async def _course_grades(courses):
+        """Run get_my_course_grades against a mocked course list."""
+        with patch(
+            "canvas_mcp.tools.student_tools.fetch_all_paginated_results",
+            new_callable=AsyncMock,
+        ) as mock_fetch:
+            mock_fetch.return_value = courses
+            get_my_course_grades = get_student_tool_function("get_my_course_grades")
+            assert get_my_course_grades is not None
+            return await get_my_course_grades()
+
+    @pytest.mark.asyncio
+    async def test_course_grades_shows_letter_and_percent(self):
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Intro to Testing",
+                    "course_code": "TEST-101",
+                    "enrollments": [
+                        {
+                            "type": "student",
+                            "role": "StudentEnrollment",
+                            "computed_current_score": 85.5,
+                            "computed_current_grade": "B+",
+                            "computed_final_score": 60.0,
+                        }
+                    ],
+                }
+            ]
+        )
+        assert "• TEST-101: Intro to Testing" in result
+        assert "Current Grade: B+ (85.5%)" in result
+
+    @pytest.mark.asyncio
+    async def test_course_grades_without_a_letter_scheme_shows_no_none(self):
+        """Canvas sends a null letter when the course has no grading scheme."""
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Physics",
+                    "course_code": "PHY-1",
+                    "enrollments": [
+                        {
+                            "type": "student",
+                            "computed_current_score": 91.25,
+                            "computed_current_grade": None,
+                        }
+                    ],
+                }
+            ]
+        )
+        assert "Current Grade: 91.2%" in result
+        assert "None" not in result
+
+    @pytest.mark.asyncio
+    async def test_course_grades_reads_the_student_enrollment_not_the_first(self):
+        """A TA role or a second section listed first must not hide the grade."""
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Calculus",
+                    "course_code": "MAT-1",
+                    "enrollments": [
+                        {"type": "ta", "role": "TaEnrollment"},
+                        {"type": "student", "role": "StudentEnrollment"},
+                        {
+                            "type": "student",
+                            "role": "StudentEnrollment",
+                            "computed_current_score": 77.0,
+                            "computed_current_grade": "B",
+                        },
+                    ],
+                }
+            ]
+        )
+        assert "Current Grade: B (77.0%)" in result
+
+    @pytest.mark.asyncio
+    async def test_course_grades_says_when_the_instructor_hides_totals(self):
+        """With hide_final_grades Canvas sends no computed scores to a student."""
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Design",
+                    "course_code": "DES-1",
+                    "hide_final_grades": True,
+                    "enrollments": [{"type": "student", "role": "StudentEnrollment"}],
+                },
+                {
+                    "name": "Statics",
+                    "course_code": "CIV-1",
+                    "hide_final_grades": False,
+                    "enrollments": [{"type": "student", "role": "StudentEnrollment"}],
+                },
+            ]
+        )
+        hidden, ungraded = result.split("• CIV-1")
+        assert "Hidden by the instructor" in hidden
+        assert "get_my_assignment_scores" in hidden
+        assert "Current Grade: No grade yet" in ungraded
+        assert "Hidden" not in ungraded
+
+    @pytest.mark.asyncio
+    async def test_course_grades_labels_a_final_score_shown_alone(self):
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Chemistry",
+                    "course_code": "CHM-1",
+                    "enrollments": [
+                        {"type": "student", "computed_final_score": 12.5}
+                    ],
+                }
+            ]
+        )
+        assert "12.5% (final score: ungraded work counts as zero)" in result
+
+    @pytest.mark.asyncio
+    async def test_course_grades_prefers_a_current_score_over_an_earlier_final_only_row(self):
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Chemistry",
+                    "course_code": "CHM-1",
+                    "enrollments": [
+                        {"type": "student", "computed_final_score": 0.0},
+                        {
+                            "type": "student",
+                            "computed_current_score": 88.0,
+                            "computed_current_grade": "B+",
+                            "computed_final_score": 40.0,
+                        },
+                    ],
+                }
+            ]
+        )
+        assert "Current Grade: B+ (88.0%)" in result
+        assert "final score" not in result
+
+    @pytest.mark.asyncio
+    async def test_course_grades_for_a_course_taught_not_taken(self):
+        result = await self._course_grades(
+            [
+                {
+                    "name": "Tutorial Section",
+                    "course_code": "TUT-9",
+                    "enrollments": [{"type": "ta", "role": "TaEnrollment"}],
+                },
+                {"name": "Orphan", "course_code": "ORP-1", "enrollments": []},
+            ]
+        )
+        assert "Not enrolled as a student (enrolled as TaEnrollment)" in result
+        assert "Current Grade: No enrollment data" in result
+
     @pytest.mark.asyncio
     async def test_get_my_todo_items(self):
         """Test getting TODO items for current user."""
@@ -350,6 +505,18 @@ class TestStudentToolsDatetimeComparison:
              None, "No Canvas Submission Recorded", "GRADED"),
             (["online_upload"], {"workflow_state": "graded", "excused": True, "missing": False},
              "2020-01-01T00:00:00Z", "No Canvas Submission Recorded", "EXCUSED"),
+            (["online_upload"], {"workflow_state": "graded", "excused": True, "missing": True},
+             "2020-01-01T00:00:00Z", "No Canvas Submission Recorded", "EXCUSED"),
+            (["online_upload"], {"workflow_state": "graded", "excused": True, "missing": False,
+                                 "submitted_at": "2020-01-01T00:00:00Z"},
+             None, "Submitted", None),
+            (["online_upload"], {"workflow_state": "graded", "excused": True, "missing": True,
+                                 "submitted_at": "2020-01-01T00:00:00Z"},
+             None, "Submitted", None),
+            (["not_graded"], {"workflow_state": "unsubmitted", "missing": False},
+             None, "No Canvas Submission Recorded", "NO ONLINE SUBMISSION REQUIRED"),
+            (None, {"workflow_state": "unsubmitted", "missing": False},
+             None, "No Canvas Submission Recorded", "NOT SUBMITTED"),
             (["on_paper"], {"workflow_state": "unsubmitted", "missing": False},
              "2099-01-01T00:00:00Z", "No Canvas Submission Recorded", "NO ONLINE SUBMISSION REQUIRED"),
             (["none"], {"workflow_state": "unsubmitted", "missing": False},

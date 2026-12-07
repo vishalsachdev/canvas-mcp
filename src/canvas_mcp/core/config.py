@@ -266,6 +266,14 @@ class Config:
         # Additional read API surface is an explicit operator choice (#421).
         self.discussion_graphql_enabled = _bool_env("DISCUSSION_GRAPHQL_ENABLED", False)
 
+        # Optional Canvas-authenticated Kaltura Media Gallery adapter.
+        self.kaltura_enabled = _bool_env("KALTURA_ENABLED", False)
+        self.kaltura_kaf_url = os.getenv("KALTURA_KAF_URL", "").strip()
+        self.kaltura_external_tool_id = _int_env("KALTURA_EXTERNAL_TOOL_ID", 0)
+        self.kaltura_caption_base_url = os.getenv(
+            "KALTURA_CAPTION_BASE_URL", "https://cfvod.kaltura.com"
+        ).strip()
+
         # Development configuration
         self.log_level = os.getenv("LOG_LEVEL", "INFO").upper()
         self.log_api_requests = _bool_env("LOG_API_REQUESTS", False)

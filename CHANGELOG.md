@@ -7,9 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `list_planner_items` exposes the complete local-day workload, including instructor-created reading Pages and ungraded discussions with to-do dates, with deadlines, scheduling, and completion labelled separately.
+- Optional `list_course_media` and `get_media_transcript` tools for existing captions in Canvas-authenticated Kaltura LTI 1.3 Media Galleries. Off by default (`KALTURA_ENABLED`); trusted KAF origin and institution-specific tool ID are configurable. Temporary sessions stay in memory, media text is fenced, and redirects and response sizes are bounded.
+
+### Changed
+
+- **Grading tools no longer replace a grade without saying so.** `bulk_grade_submissions` and `grade_with_rubric` used to send the new grade without reading the old one, so a bulk run silently replaced grades a TA or instructor had already entered. Both now read the current grades first, including in a dry run. If a student already has a score or is excused, nothing is submitted and the refusal lists what is there; pass `replace_existing: true` to replace those grades. A score Canvas entered itself, with no grader, is replaced without asking once the student has submitted after it (such as the missing-submission policy's zero, before late work arrived), and the result names each one it replaced; a grade a person entered always needs `replace_existing`. A run that cannot read the current grades submits nothing. Classes are read 100 students at a time, the most Canvas accepts per request. The TypeScript code API's grading functions (`bulkGrade`, `gradeWithRubric`, `bulkGradeDiscussion`) are not covered yet.
+
 ### Fixed
 
+- **Submission status now flags incomplete all-course checks.** If Canvas fails to return assignments for a course, `get_my_submission_status` names the unchecked course rather than silently skipping it or reporting that no assignments exist.
+- **`get_my_course_grades` reads your student enrollment and says why a grade is missing.** The tool took the first enrollment Canvas listed for a course, so a TA or observer role, or a second section, listed ahead of the student enrollment showed "No grade yet" for a course that had a grade. It now reads the student enrollment. A course without a letter grading scheme no longer shows `None (85.0%)`: the percentage is shown alone. A course whose instructor hides totals from students (`hide_final_grades`, where Canvas sends no computed scores) says so and points to `get_my_assignment_scores`, instead of "No grade yet". A final score shown on its own is labelled as one, and a course you teach but do not take says that you are not enrolled as a student.
 - **Grade tools no longer fail a whole course when Canvas sends a null flag.** Canvas returns `excused: null` on "grade incomplete" submissions, and the grade model refused any flag that was not `true` or `false`, so `get_my_assignment_scores` and the other tools built on it failed with `MalformedGradeData` for every assignment in the course. A null `excused`, `missing`, `late`, `published` or `omit_from_final_grade` now counts as absent; text such as `"false"` is still refused. Reported by @kommade (#609).
+- Student-visible modules with omitted publication metadata remain visible instead of being treated as unpublished. Course overviews retain syllabus link destinations and report unavailable Pages and Modules indexes.
 
 ## [1.19.0] — 2026-11-20
 

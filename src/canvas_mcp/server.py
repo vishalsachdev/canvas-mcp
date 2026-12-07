@@ -57,6 +57,7 @@ from .tools import (
     register_educator_page_crud_tools,
     register_enrollment_tools,
     register_group_creation_tools,
+    register_media_gallery_tools,
     register_page_tools,
     register_peer_review_comment_tools,
     register_peer_review_tools,
@@ -73,6 +74,7 @@ from .tools import (
     register_student_grade_tools,
     register_student_group_tools,
     register_student_messaging_tools,
+    register_student_planner_tools,
     register_student_quiz_tools,
     register_student_tools,
     register_student_write_tools,
@@ -461,6 +463,7 @@ def register_all_tools(mcp: FastMCP, role: str = "all") -> None:
     register_shared_module_tools(mcp)
     register_shared_file_tools(mcp)
     register_shared_messaging_tools(mcp)
+    register_media_gallery_tools(mcp)
     register_discovery_tools(mcp)
     # Caller-scoped identity: needs no roster permission, so every profile gets it.
     register_self_identity_tools(mcp)
@@ -482,6 +485,7 @@ def register_all_tools(mcp: FastMCP, role: str = "all") -> None:
         # Calendar and planner reads; its writes follow the same
         # STUDENT_WRITE_TOOLS gate. See tools/student_calendar.py.
         register_student_calendar_tools(mcp)
+        register_student_planner_tools(mcp)
         # Inbox: recipient lookup is always on; send_message and
         # reply_to_conversation are STUDENT_WRITE_TOOLS-gated like the rest.
         register_student_messaging_tools(mcp)
