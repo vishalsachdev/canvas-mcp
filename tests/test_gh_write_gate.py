@@ -51,6 +51,15 @@ READS = [
     "gh api --method GET repos/vishalsachdev/canvas-mcp",
     "gh api -i repos/vishalsachdev/canvas-mcp",
     "gh api repos/x/y -H 'X-GitHub-Api-Version: 2022-11-28' -q .name",
+    # harmless environment settings before a read
+    "GH_PAGER=cat gh pr view 5",
+    "GH_REPO=x/y gh pr list",
+    "NO_COLOR=1 gh run list",
+    "S=/tmp/x; gh pr view 5 > $S/out.txt",
+    # a command name written with quotes is still classified, not skipped
+    "g'h' pr view 5",
+    # a command the splitter cannot parse, with no gh in it, is not ours
+    "ls 'unterminated",
     # not a gh invocation at all: the text only mentions gh
     "echo 'run gh pr merge 5 later'",
     "git commit -m 'gh pr create is gated'",
@@ -140,6 +149,20 @@ WRITES = [
     "true|gh pr merge 5",
     "gh pr create --title --help",
     "gh auth status --show-token",
+    # the command name assembled from quoted pieces (review round 1 on the hook)
+    "g'h' pr merge 5",
+    'g"h" pr merge 5',
+    "\\gh pr merge 5",
+    "bash -c \"g'h' pr merge 5\"",
+    # a config read can print a stored credential
+    "gh config get oauth_token -h github.com",
+    # environment overrides that make a read launch another program
+    "GH_BROWSER=touch gh pr view 5 --web",
+    "PAGER='sh -c id' gh pr view 5",
+    "env GH_EDITOR=x gh pr view 5",
+    "FOO=bar gh pr view 5",
+    "export GH_BROWSER=touch; gh pr view 5 --web",
+    "export PATH=/tmp/evil:$PATH && gh pr view 5",
     # a gh command the shell splitter cannot parse must still ask
     "gh pr merge 5 'unterminated",
 ]

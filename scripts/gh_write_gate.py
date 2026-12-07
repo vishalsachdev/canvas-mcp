@@ -12,7 +12,8 @@ write commands cannot do that (PR #630 review, rounds 1 and 2).
 
 For a read the hook prints nothing, so the normal permission flow still applies.
 
-Limits. The hook sees only the command text. It does not see `gh` run from
+Limits. The hook sees only the command text. A command name held in a variable
+or produced by a substitution (`$G pr merge`) is not resolved. It does not see `gh` run from
 inside a script file, a Python or Node one-liner, or a shell function. Those
 paths have their own ask rules (`python -c`, `bash -c`) or go to the classifier.
 """
@@ -40,6 +41,21 @@ SHELL_RUNNERS = {
     "parallel", "script",
 }  # fmt: skip
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+DECLARE_WORDS = {"export", "declare", "typeset", "local", "readonly"}
+# Environment names that may sit directly before a gh read.
+SAFE_ENV = {
+    "NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "GH_FORCE_TTY", "GH_PROMPT_DISABLED",
+    "GH_NO_UPDATE_NOTIFIER", "GH_REPO", "GH_HOST", "GH_TOKEN", "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN", "LC_ALL", "LANG", "TZ", "COLUMNS",
+}  # fmt: skip
+# A pager override is safe only when it turns the pager off.
+PAGER_ENV = {"GH_PAGER", "PAGER"}
+# Names that make gh launch another program or read another config.
+RISKY_ENV = {
+    "GH_BROWSER", "BROWSER", "GH_PAGER", "PAGER", "GH_EDITOR", "EDITOR", "VISUAL",
+    "GIT_EDITOR", "GH_CONFIG_DIR", "GH_PATH", "PATH", "XDG_CONFIG_HOME", "HOME",
+    "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
+}  # fmt: skip
 
 # group -> subcommands that only read. Anything absent asks.
 READS: dict[str, set[str]] = {
@@ -56,7 +72,6 @@ READS: dict[str, set[str]] = {
     "discussion": {"view", "list"},
     "extension": {"list"},
     "alias": {"list"},
-    "config": {"get", "list"},
     "agent-task": {"view", "list"},
 }
 # Top-level commands that only read, whatever follows.
@@ -286,44 +301,75 @@ def _classify(args: list[str]) -> str | None:
     return f"gh {top} {sub} is not a known read"
 
 
+def _env_reason(assignments: list[str], strict: bool) -> str | None:
+    """Reason to ask because of an environment setting, or None.
+
+    strict: the assignments sit directly before `gh`, so only known-safe names
+    pass. Otherwise they are set elsewhere in the command and only names that
+    make gh launch another program ask.
+    """
+    for assignment in assignments:
+        name, _, value = assignment.partition("=")
+        if name in PAGER_ENV and value in ("", "cat"):
+            continue
+        if strict and name not in SAFE_ENV:
+            return f"{name} is set for a gh command"
+        if not strict and name in RISKY_ENV:
+            return f"{name} is set in a command that runs gh"
+    return None
+
+
 def decide(command: str) -> str | None:
     """Return a reason to ask, or None when every `gh` call in it is a read."""
-    if not GH_WORD.search(command):
-        return None
+    mentions_gh = bool(GH_WORD.search(command))
     try:
         flat, inner = _flatten(command)
         segments = _segments(flat)
     except ValueError as exc:
-        return f"could not parse a command that mentions gh ({exc})"
+        if mentions_gh:
+            return f"could not parse a command that mentions gh ({exc})"
+        return None
     for sub_command in inner:
         reason = decide(sub_command)
         if reason:
             return reason
+    saw_gh = mentions_gh
+    loose: list[str] = []
     for words in segments:
+        direct: list[str] = []
         k = 0
-        while k < len(words) and (words[k] in PREFIX_WORDS or ASSIGNMENT.match(words[k])):
+        while k < len(words):
+            if ASSIGNMENT.match(words[k]):
+                direct.append(words[k])
+            elif words[k] not in PREFIX_WORDS:
+                break
             k += 1
-        words = words[k:]
-        if not words:
+        rest = words[k:]
+        if not rest or rest[0] in DECLARE_WORDS:
+            loose += direct + [w for w in rest[1:] if ASSIGNMENT.match(w)]
             continue
-        if _is_gh(words[0]):
-            reason = _classify(words[1:])
+        reason = None
+        if _is_gh(rest[0]):
+            saw_gh = True
+            reason = _env_reason(direct, strict=True) or _classify(rest[1:])
         else:
-            reason = None
-            for n, word in enumerate(words[1:], start=1):
+            for n, word in enumerate(rest[1:], start=1):
                 if _is_gh(word):
-                    reason = _classify(words[n + 1 :])
+                    saw_gh = True
+                    reason = _env_reason(direct, strict=True) or _classify(
+                        rest[n + 1 :]
+                    )
                     break
-            if not reason and any(
-                os.path.basename(w) in SHELL_RUNNERS for w in words
-            ):
-                for word in words[1:]:
-                    if GH_WORD.search(word) and not _is_gh(word):
+            if not reason and any(os.path.basename(w) in SHELL_RUNNERS for w in rest):
+                for word in rest[1:]:
+                    if not word.startswith("-") and not _is_gh(word):
                         reason = decide(word)
                         if reason:
                             break
         if reason:
             return reason
+    if saw_gh:
+        return _env_reason(loose, strict=False)
     return None
 
 
