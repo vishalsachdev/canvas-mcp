@@ -273,20 +273,33 @@ def register_student_tools(mcp: FastMCP) -> None:
 
             output_lines = ["Submission Status (All Courses):\n"]
             all_assignments = []
+            unchecked_courses = []
 
             for course in courses:
                 course_id = course.get("id")
-                course_name = course.get("course_code", course.get("name", "Unknown"))
+                course_name = course.get("course_code") or course.get("name") or "Unknown course"
 
                 assignments = await fetch_all_paginated_results(
                     f"/courses/{course_id}/assignments",
                     params={"include[]": ["submission"], "per_page": 100}
                 )
 
-                if not isinstance(assignments, dict) or "error" not in assignments:
-                    for assignment in assignments if isinstance(assignments, list) else []:
-                        assignment["_course_name"] = course_name
-                        all_assignments.append(assignment)
+                if not isinstance(assignments, list):
+                    unchecked_courses.append(fence_untrusted_inline(course_name, "course name"))
+                    continue
+
+                for assignment in assignments:
+                    assignment["_course_name"] = course_name
+                    all_assignments.append(assignment)
+
+            if unchecked_courses:
+                unchecked_list = ", ".join(unchecked_courses)
+                if len(unchecked_courses) == len(courses):
+                    return f"Error fetching assignments: could not check any courses ({unchecked_list})."
+                output_lines.append(f"Partial results: could not check assignments for {unchecked_list}.\n")
+                if not all_assignments:
+                    output_lines.append("No assignments were returned for the courses checked.")
+                    return "\n".join(output_lines)
 
             assignments = all_assignments
 
