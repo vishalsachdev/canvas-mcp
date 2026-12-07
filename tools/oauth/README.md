@@ -4,11 +4,12 @@ Related: [issue #236](https://github.com/vishalsachdev/canvas-mcp/issues/236).
 Source snapshot: `ae7b140383faae96057514021a48caf3635e0afe` (group creation branch), plus the fail-closed group-name review fix in this change. Existing call-site references retain their original snapshot line numbers; new group-creation routes are indexed against the reviewed module.
 Documentation checked October 23, 2026 (America/Chicago).
 
-This is a documentation inventory, **not implemented OAuth support or evidence of
-live scope enforcement**. Personal `CANVAS_API_TOKEN` authentication remains
-supported. Do not implement authorization, refresh, callback or credential-store
-infrastructure until a scoped institutional Developer Key pilot establishes the
-required behavior. No credentials should be posted to GitHub or sent to maintainers.
+This is a documentation inventory, **not evidence of live scope enforcement** for
+every route. A hosted (HTTP) server can sign users in with a Developer Key: see
+[deploy/canvas-oauth.md](../../deploy/canvas-oauth.md). The local (stdio) server
+has no Developer Key sign-in, and personal `CANVAS_API_TOKEN` authentication
+remains supported on both transports. No credentials should be posted to GitHub
+or sent to maintainers.
 
 ## What is included
 
