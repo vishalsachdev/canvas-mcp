@@ -69,6 +69,11 @@ READS = [
     "gh run list | head -3",
     'N=$(gh pr view 5 --json number -q .number); echo "$N"',
     "gh pr merge --help",
+    # comments and unrelated filename patterns
+    "# don't forget\ngh pr view 5",
+    "echo done # gh pr merge 5 later",
+    "ls *.py",
+    "cp * dest/",
     # not a gh invocation at all: the text only mentions gh
     "echo 'run gh pr merge 5 later'",
     "git commit -m 'gh pr create is gated'",
@@ -191,6 +196,15 @@ WRITES = [
     "bash <(gh api repos/x/y/contents/a.sh -q .content)",
     'bash -c "$(gh api x -q .content)"',
     "source <(gh api x)",
+    # review round 3 on the hook: a quote inside a comment hid the next line
+    "# don't run this\ngh pr merge 5\n# it's done",
+    "true # isn't\ngh pr merge 5 # it's",
+    # a filename pattern in the command position can select the gh executable
+    "/opt/homebrew/bin/g? pr merge 5",
+    "/opt/homebrew/bin/g[h] pr merge 5",
+    "/opt/homebrew/bin/g* pr merge 5",
+    "/opt/homebrew/bin/{gh,} pr merge 5",
+    "printf '5\\n' | xargs /opt/homebrew/bin/g? pr merge",
     # a gh command the shell splitter cannot parse must still ask
     "gh pr merge 5 'unterminated",
 ]

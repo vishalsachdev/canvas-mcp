@@ -20,6 +20,7 @@ paths have their own ask rules (`python -c`, `bash -c`) or go to the classifier.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -136,6 +137,9 @@ def _flatten(text: str) -> tuple[str, list[str]]:
                 continue
             out.append(two)
             i += 2
+        elif ch == "#" and not in_double and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end  # a comment runs to the end of the line
         elif ch == "'" and not in_double:
             end = text.find("'", i + 1)
             if end < 0:
@@ -198,7 +202,20 @@ def _segments(text: str) -> list[tuple[str, list[str]]]:
 
 
 def _is_gh(word: str) -> bool:
-    return os.path.basename(word) in ("gh", "gh.exe")
+    """True when the word names gh, or is a shell pattern that can select it."""
+    base = os.path.basename(word)
+    if base in ("gh", "gh.exe"):
+        return True
+    if "$" in base or not any(c in base for c in "*?[{"):
+        return False
+    if not any(c in base for c in "gh"):
+        return False  # a bare `*` or `?` is a file list, not a command name
+    options = [base]
+    brace = re.fullmatch(r"(.*)\{([^{}]*)\}(.*)", base)
+    if brace:
+        head, body, tail = brace.groups()
+        options = [head + alt + tail for alt in body.split(",")]
+    return any(o == "gh" or fnmatch.fnmatchcase("gh", o) for o in options)
 
 
 def _skip_repo_flag(args: list[str], i: int) -> int | None:
