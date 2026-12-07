@@ -58,6 +58,17 @@ def test_age_handles_missing_timestamp():
     assert brief.age(None, NOW) == "?"
 
 
+def test_triage_cutoff_reads_the_cursor_file(tmp_path: Path) -> None:
+    cursor = tmp_path / "internal"
+    cursor.mkdir()
+    (cursor / "triage-cutoff.txt").write_text("2026-11-27T15:46:20Z\n", encoding="utf-8")
+    assert brief.triage_cutoff(str(tmp_path)) == "2026-11-27T15:46:20Z"
+
+
+def test_triage_cutoff_ignores_a_missing_cursor(tmp_path: Path) -> None:
+    assert brief.triage_cutoff(str(tmp_path)) is None
+
+
 @pytest.mark.parametrize(
     "remote",
     [
@@ -105,7 +116,7 @@ def test_issue_titles_are_omitted_and_summary_stays_fenced(monkeypatch):
     monkeypatch.setattr(brief, "fetch_prs", lambda *a, **k: [])
     monkeypatch.setattr(brief, "fetch_discussions", lambda *a, **k: ["- none"])
     monkeypatch.setattr(brief, "detect_repo", lambda root: "o/r")
-    monkeypatch.setattr(brief, "newest_triage_brief", lambda root: None)
+    monkeypatch.setattr(brief, "triage_cutoff", lambda root: None)
 
     text = brief.build_brief("/x", far_deadline())
 
@@ -187,7 +198,7 @@ def test_discussions_failure_keeps_the_other_sections(monkeypatch):
 
     monkeypatch.setattr(brief, "fetch_discussions", explode)
     monkeypatch.setattr(brief, "detect_repo", lambda root: "o/r")
-    monkeypatch.setattr(brief, "newest_triage_brief", lambda root: None)
+    monkeypatch.setattr(brief, "triage_cutoff", lambda root: None)
 
     text = brief.build_brief("/x", far_deadline())
 
@@ -239,7 +250,7 @@ def test_brief_names_unauthenticated_rate_limit_only_without_a_token(monkeypatch
     monkeypatch.setattr(brief, "fetch_issues", lambda *a, **k: (["- x"], "1"))
     monkeypatch.setattr(brief, "fetch_discussions", lambda *a, **k: ["- x"])
     monkeypatch.setattr(brief, "detect_repo", lambda root: "o/r")
-    monkeypatch.setattr(brief, "newest_triage_brief", lambda root: None)
+    monkeypatch.setattr(brief, "triage_cutoff", lambda root: None)
 
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GH_TOKEN", raising=False)
