@@ -151,6 +151,71 @@ async def _fetch_planner_peer_reviews(
     return found, None
 
 
+def _own_student_enrollment(enrollments: Any) -> dict[str, Any] | None:
+    """The enrollment whose grade Canvas shows the caller as a student.
+
+    A course lists every enrollment the caller has in it: a second section, or a
+    TA or observer role beside the student one. Only a student enrollment
+    carries the caller's own scores, so the first entry is not always the right
+    one. Among student enrollments, one that has a score is preferred.
+    """
+    rows = [e for e in enrollments or [] if isinstance(e, dict)]
+    students = [
+        e
+        for e in rows
+        if e.get("type") == "student" or e.get("role") == "StudentEnrollment"
+    ]
+    for enrollment in students:
+        if (
+            enrollment.get("computed_current_score") is not None
+            or enrollment.get("computed_final_score") is not None
+        ):
+            return enrollment
+    return students[0] if students else None
+
+
+def _course_grade_info(course: dict[str, Any]) -> str:
+    """One course's grade line for get_my_course_grades.
+
+    Says which of these is the case rather than "No grade yet" for all of them:
+    the caller is not a student in the course, the instructor hides totals from
+    students (Canvas then sends no computed scores), or nothing is graded yet.
+    """
+    enrollments = course.get("enrollments") or []
+    if not enrollments:
+        return "No enrollment data"
+
+    enrollment = _own_student_enrollment(enrollments)
+    if enrollment is None:
+        roles = sorted(
+            {
+                str(e.get("role") or e.get("type"))
+                for e in enrollments
+                if isinstance(e, dict) and (e.get("role") or e.get("type"))
+            }
+        )
+        held = f" (enrolled as {', '.join(roles)})" if roles else ""
+        return f"Not enrolled as a student{held}"
+
+    current_score = enrollment.get("computed_current_score")
+    final_score = enrollment.get("computed_final_score")
+    # Canvas sends null for the letter when the course has no grading scheme.
+    current_grade = enrollment.get("computed_current_grade")
+
+    if current_score is not None:
+        if current_grade:
+            return f"{current_grade} ({current_score:.1f}%)"
+        return f"{current_score:.1f}%"
+    if final_score is not None:
+        return f"{final_score:.1f}% (final score: ungraded work counts as zero)"
+    if course.get("hide_final_grades"):
+        return (
+            "Hidden by the instructor (totals are not shown to students); "
+            "get_my_assignment_scores lists your marks on each assignment"
+        )
+    return "No grade yet"
+
+
 def register_student_tools(mcp: FastMCP) -> None:
     """Register student-specific MCP tools."""
 
@@ -425,34 +490,10 @@ def register_student_tools(mcp: FastMCP) -> None:
         for course in courses:
             name = course.get("name", "Unnamed Course")
             course_code = course.get("course_code", "")
-
-            # Get enrollment data (grades)
-            enrollments = course.get("enrollments", [])
-            if enrollments:
-                enrollment = enrollments[0]  # Student typically has one enrollment per course
-
-                # Current score
-                current_score = enrollment.get("computed_current_score")
-                final_score = enrollment.get("computed_final_score")
-                current_grade = enrollment.get("computed_current_grade", "N/A")
-
-                # Format grade info
-                if current_score is not None:
-                    grade_info = f"{current_grade} ({current_score:.1f}%)"
-                elif final_score is not None:
-                    grade_info = f"{final_score:.1f}%"
-                else:
-                    grade_info = "No grade yet"
-
-                output_lines.append(
-                    f"• {course_code}: {name}\n"
-                    f"  Current Grade: {grade_info}\n"
-                )
-            else:
-                output_lines.append(
-                    f"• {course_code}: {name}\n"
-                    f"  Current Grade: No enrollment data\n"
-                )
+            output_lines.append(
+                f"• {course_code}: {name}\n"
+                f"  Current Grade: {_course_grade_info(course)}\n"
+            )
 
         return "\n".join(output_lines)
 

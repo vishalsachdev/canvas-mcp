@@ -567,7 +567,10 @@ View your current grades across all enrolled courses.
 "Show me how I'm doing in all my courses"
 ```
 
-**Returns:** Current grade, percentage, and enrollment status for each course.
+**Returns:** For each course, the current grade from your student enrollment: letter and
+percentage, the percentage alone when the course has no letter scheme, or why there is
+none (the instructor hides totals from students, nothing is graded yet, or you are not
+enrolled as a student).
 
 #### `get_my_assignment_scores`
 List your score and status on every assignment in one course, grouped by
