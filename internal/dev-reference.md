@@ -177,7 +177,11 @@ security review or blessing that does not exist.**
 > URL while being world-readable). Do not re-add it to git.
 
 > **`internal/` is deny-by-default in `.gitignore`.** Add an un-ignore only for a file
-> deliberately meant to be public. Daily triage briefs stay tracked because the routine reads
-> the newest one to compute its cutoff, so they **must not** record an external collaborator's
+> deliberately meant to be public. Daily triage briefs are local-only under
+> `internal/issue-triage/` (gitignored). The routine does not read them for its cutoff:
+> that is the single UTC timestamp in tracked `internal/triage-cutoff.txt`, rewritten
+> when a run finishes. A local brief still **must not** record an external collaborator's
 > institutional affiliation, evaluation status, deployment timeline, or which competing
 > products they are weighing. Name the person and the technical issue, nothing else.
+> Git history still contains the briefs that were tracked before this change. Rewriting
+> that history is the owner's decision, not part of untracking them.

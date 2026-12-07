@@ -222,6 +222,82 @@ async def test_gallery_pagination_keeps_course_scope_and_limit(wrong_gallery):
     assert len(seen) == 1
 
 
+@pytest.mark.parametrize(
+    ("first_cue_end", "expected_text", "expected_requests"),
+    [
+        # Ends well inside the first 10,000 second window: one request.
+        ("00:50:00.000", "One.", 1),
+        # Ends at the edge of the window: the next window is read too.
+        ("02:46:35.000", "One.\nTwo.", 2),
+    ],
+)
+async def test_direct_caption_download_reads_past_the_first_window(
+    first_cue_end, expected_text, expected_requests
+):
+    seen = []
+
+    def handler(request):
+        url = str(request.url)
+        seen.append(url)
+        assert "/segmentDuration/10000/" in url
+        if url.endswith("/segmentIndex/1.vtt"):
+            return httpx.Response(
+                200, text=f"WEBVTT\n\n00:00:01.000 --> {first_cue_end}\nOne.\n"
+            )
+        if url.endswith("/segmentIndex/2.vtt"):
+            return httpx.Response(
+                200, text="WEBVTT\n\n02:47:00.000 --> 02:47:05.000\nTwo.\n"
+            )
+        raise AssertionError(f"unexpected request: {url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        vtt, fallback = await session_for(client)._fetch_vtt(
+            "1_caption1", "temporary-ks"
+        )
+
+    assert fallback is False
+    assert kaltura.vtt_to_text(vtt) == expected_text
+    assert len(seen) == expected_requests
+
+
+async def test_gallery_pagination_keeps_the_scroller_url_query():
+    """The scroller URL's own query selects the gallery; page fields are added to it."""
+    first = (
+        '<li class="galleryItem" aria-setsize="2">'
+        '<a class="item_link" href="/media/t/1_first/678">Lecture</a></li>'
+        '<script>startEndlessScroller("channelGallery", '
+        '"/gallery-page?channelId=678&amp;sort=recent&amp;page=9");</script>'
+    )
+    seen = []
+
+    def handler(request):
+        seen.append(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "content": [
+                    {
+                        "content": '<li class="galleryItem" aria-setsize="2">'
+                        '<a class="item_link" href="/media/t/0_second/678">Lecture</a></li>'
+                    }
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        entries, _ = await session_for(client, first).list_entries(max_entries=2)
+
+    assert [e.entry_id for e in entries] == ["1_first", "0_second"]
+    assert len(seen) == 1
+    assert seen[0].path == "/gallery-page"
+    assert sorted(seen[0].params.multi_items()) == [
+        ("channelId", "678"),
+        ("format", "ajax"),
+        ("page", "2"),
+        ("sort", "recent"),
+    ]
+
+
 def test_missing_captions_are_an_error_not_an_empty_transcript():
     with pytest.raises(kaltura.KalturaIntegrationError, match="No ready caption"):
         kaltura._choose_caption([], "en")

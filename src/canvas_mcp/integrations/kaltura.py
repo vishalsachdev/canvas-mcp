@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, urljoin, urlsplit
 
 import httpx
 
@@ -440,6 +440,22 @@ def _choose_caption(
     return next((c for c in ready if c.is_default), ready[0])
 
 
+_DIRECT_WINDOW_SECONDS = 10000
+# 8 windows cover a recording of about 22 hours.
+_MAX_DIRECT_WINDOWS = 8
+_WINDOW_EDGE_SECONDS = 300
+_CUE_END_RE = re.compile(r"-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,]\d+)?")
+
+
+def _last_cue_end_seconds(vtt: str) -> float | None:
+    """End time of the last cue in a WebVTT document, or None if it has no cue."""
+    matches = _CUE_END_RE.findall(vtt)
+    if not matches:
+        return None
+    hours, minutes, seconds = matches[-1]
+    return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+
+
 def vtt_to_text(vtt: str) -> str:
     """Convert WebVTT cues to readable transcript text."""
     normalized = vtt.replace("\r\n", "\n").replace("\r", "\n")
@@ -512,6 +528,15 @@ class KalturaMediaGallerySession:
         if not match:
             return list(unique.values())[:max_entries], total
         ajax_url = urljoin(self.channel_url, html.unescape(match.group("url")))
+        # httpx replaces a URL's query when params is given, so carry the
+        # scroller URL's own query (gallery selector, sort) into params.
+        scroller = urlsplit(ajax_url)
+        scroller_query = [
+            (key, value)
+            for key, value in parse_qsl(scroller.query, keep_blank_values=True)
+            if key not in ("format", "page")
+        ]
+        ajax_url = scroller._replace(query="").geturl()
 
         page = 2
         while len(unique) < max_entries:
@@ -520,7 +545,7 @@ class KalturaMediaGallerySession:
                 "GET",
                 ajax_url,
                 allowed_origins={self.kaf_origin},
-                params={"format": "ajax", "page": page},
+                params=[*scroller_query, ("format", "ajax"), ("page", str(page))],
                 headers={
                     "Referer": self.channel_url,
                     "X-Requested-With": "XMLHttpRequest",
@@ -691,12 +716,37 @@ class KalturaMediaGallerySession:
             "service/caption_captionasset/action/serveWebVTT/"
             f"captionAssetId/{caption_asset_id}"
         )
-        direct_url = f"{base}/segmentDuration/10000/ks/{encoded_ks}/segmentIndex/1.vtt"
-        response = await _request(
-            self.client, "GET", direct_url, allowed_origins={caption_origin}
-        )
-        if response.status_code == 200 and response.text.lstrip().startswith("WEBVTT"):
-            return response.text, False
+        # serveWebVTT is segmented: one request returns one window. A recording
+        # longer than the window continues in the next index, so keep reading
+        # while the last cue ends near the edge of the window just read.
+        windows: list[str] = []
+        for index in range(1, _MAX_DIRECT_WINDOWS + 1):
+            direct_url = (
+                f"{base}/segmentDuration/{_DIRECT_WINDOW_SECONDS}"
+                f"/ks/{encoded_ks}/segmentIndex/{index}.vtt"
+            )
+            response = await _request(
+                self.client, "GET", direct_url, allowed_origins={caption_origin}
+            )
+            if response.status_code != 200 or not response.text.lstrip().startswith(
+                "WEBVTT"
+            ):
+                break
+            if windows and response.text == windows[-1]:
+                break
+            windows.append(response.text)
+            if sum(len(part.encode()) for part in windows) > _MAX_RESPONSE_BYTES:
+                raise KalturaIntegrationError(
+                    "Kaltura transcript exceeded the size limit."
+                )
+            last_end = _last_cue_end_seconds(response.text)
+            if (
+                last_end is None
+                or last_end < index * _DIRECT_WINDOW_SECONDS - _WINDOW_EDGE_SECONDS
+            ):
+                break
+        if windows:
+            return "\n\n".join(windows), False
 
         playlist_url = f"{base}/segmentDuration/300/ks/{encoded_ks}/a.m3u8"
         playlist = await _request(
