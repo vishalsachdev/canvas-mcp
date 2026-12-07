@@ -14,6 +14,8 @@ from mcp.types import ToolAnnotations
 from ..core.cache import get_course_code, get_course_id
 from ..core.client import fetch_all_paginated_results, make_canvas_request
 from ..core.dates import format_date, truncate_text
+from ..core.existing_grades import read_existing_grades
+from ..core.existing_grades import refusal as existing_grade_refusal
 from ..core.tool_results import FULL_CONTENT_TOOL_META
 from ..core.untrusted_content import (
     FENCE_LEAK_ERROR,
@@ -1207,7 +1209,8 @@ def register_rubric_tools(mcp: FastMCP) -> None:
                               assignment_id: str | int,
                               user_id: str | int,
                               rubric_assessment: dict[str, Any],
-                              comment: str | None = None) -> str:
+                              comment: str | None = None,
+                              replace_existing: bool = False) -> str:
         """Submit grades using rubric criteria.
 
         Criterion IDs often start with an underscore (e.g., "_8027"); look
@@ -1225,6 +1228,12 @@ def register_rubric_tools(mcp: FastMCP) -> None:
                 SpeedGrader, APPENDS rather than replaces on each call, and
                 cannot be un-sent. Never generate one that merely restates the
                 grade or narrates that grading happened.
+            replace_existing: Replace a grade the student already has (default:
+                False). Unless this is True, nothing is submitted if the
+                student already has a score or is excused. A score Canvas
+                entered itself, with no grader, once the student has submitted
+                after it is replaced either way and reported. Set it
+                only after the instructor agrees to replace the grade.
         """
         if id_error := numeric_id_error(assignment_id=assignment_id, user_id=user_id):
             return id_error
@@ -1268,6 +1277,12 @@ def register_rubric_tools(mcp: FastMCP) -> None:
                 f"Assignment ID: {assignment_id}\n"
             )
 
+        existing = await read_existing_grades(course_id, assignment_id_str, [user_id_str])
+        if isinstance(existing, str):
+            return f"Error: {existing}; no assessment was submitted."
+        if not replace_existing and (refused := existing_grade_refusal(existing)):
+            return refused
+
         # Build form data in Canvas's expected format
         form_data = build_rubric_assessment_form_data(rubric_assessment, comment)
 
@@ -1304,6 +1319,8 @@ def register_rubric_tools(mcp: FastMCP) -> None:
         result += f"Grade: {response.get('grade', 'N/A')}\n"
         result += f"Score: {response.get('score', 'N/A')}\n"
         result += f"Graded At: {format_date(response.get('graded_at'))}\n"
+        if replaced := existing[user_id_str]:
+            result += f"Replaced: {replaced['description']}\n"
 
         if comment:
             result += f"Overall Comment: {comment}\n"

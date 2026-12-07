@@ -40,6 +40,7 @@ READ = {name for name, effect in TOOL_EFFECTS.items() if effect is Effect.READ}
 def all_flags_on(monkeypatch):
     """Register feature-gated tools too, or the policy has a blind spot."""
     monkeypatch.setenv("EXECUTE_TYPESCRIPT_ENABLED", "true")
+    monkeypatch.setenv("KALTURA_ENABLED", "true")
     monkeypatch.setenv("STUDENT_WRITE_TOOLS", ",".join(sorted(STUDENT_WRITE_TOOL_NAMES)))
     monkeypatch.delenv("ALLOWED_WRITE_TOOLS", raising=False)
     monkeypatch.setattr(config_module, "_config", None, raising=False)
