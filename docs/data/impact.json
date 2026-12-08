@@ -1,43 +1,43 @@
 {
-  "collected_at": "2026-12-06T04:10:49Z",
+  "collected_at": "2026-12-08T03:53:40Z",
   "github": {
-    "stars": 346,
-    "forks": 116,
-    "contributors": 28,
-    "open_issues": 19,
-    "views_14d": 1459,
-    "views_14d_unique": 724,
-    "clones_14d": 3360,
-    "clones_14d_unique": 813,
+    "stars": 348,
+    "forks": 117,
+    "contributors": 33,
+    "open_issues": 11,
+    "views_14d": 1414,
+    "views_14d_unique": 704,
+    "clones_14d": 3476,
+    "clones_14d_unique": 801,
     "referrers": [
       {
         "referrer": "Google",
-        "count": 381,
-        "uniques": 299
+        "count": 374,
+        "uniques": 295
       },
       {
         "referrer": "github.com",
-        "count": 125,
-        "uniques": 94
+        "count": 121,
+        "uniques": 91
       },
       {
         "referrer": "Bing",
         "count": 25,
-        "uniques": 20
+        "uniques": 22
       },
       {
         "referrer": "canvas-mcp.illinihunt.org",
-        "count": 23,
-        "uniques": 17
+        "count": 22,
+        "uniques": 16
       },
       {
         "referrer": "reddit.com",
-        "count": 16,
-        "uniques": 13
+        "count": 15,
+        "uniques": 12
       },
       {
         "referrer": "search.brave.com",
-        "count": 16,
+        "count": 15,
         "uniques": 12
       },
       {
@@ -51,24 +51,24 @@
         "uniques": 1
       },
       {
-        "referrer": "community.instructure.com",
-        "count": 4,
-        "uniques": 4
+        "referrer": "DuckDuckGo",
+        "count": 3,
+        "uniques": 3
       },
       {
-        "referrer": "linkedin.com",
-        "count": 4,
+        "referrer": "community.instructure.com",
+        "count": 3,
         "uniques": 3
       }
     ]
   },
   "pypi": {
-    "last_day": 70,
-    "last_week": 511,
-    "last_month": 2502
+    "last_day": 50,
+    "last_week": 586,
+    "last_month": 2569
   },
   "npm": {
-    "last_month": 42
+    "last_month": 43
   },
   "history": [
     {
@@ -457,6 +457,15 @@
       "npm_month": 42,
       "views_unique": 724,
       "clones_unique": 813
+    },
+    {
+      "date": "2026-12-08",
+      "stars": 348,
+      "forks": 117,
+      "pypi_month": 2569,
+      "npm_month": 43,
+      "views_unique": 704,
+      "clones_unique": 801
     }
   ]
 }
