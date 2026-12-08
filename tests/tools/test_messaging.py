@@ -125,8 +125,8 @@ class TestMessagingTools:
             return {"name": "Essay 1", "html_url": "https://canvas/e1"}
 
         with patch(
-            "canvas_mcp.core.cache.get_course_id",
-            new=AsyncMock(return_value="60366"),
+            "canvas_mcp.core.cache.resolve_numeric_course_id",
+            new=AsyncMock(return_value=("60366", None)),
         ), patch(
             "canvas_mcp.tools.messaging.make_canvas_request",
             new=fake_canvas_request,
@@ -160,8 +160,8 @@ class TestMessagingTools:
             return {"error": f"Unexpected request: {method} {endpoint}"}
 
         with patch(
-            "canvas_mcp.core.cache.get_course_id",
-            new=AsyncMock(return_value="60366"),
+            "canvas_mcp.core.cache.resolve_numeric_course_id",
+            new=AsyncMock(return_value=("60366", None)),
         ), patch(
             "canvas_mcp.tools.messaging.make_canvas_request",
             new=fake_canvas_request,
@@ -191,8 +191,8 @@ class TestMessagingTools:
             return {"error": "HTTP error: 503, Details: unavailable"}
 
         with patch(
-            "canvas_mcp.core.cache.get_course_id",
-            new=AsyncMock(return_value="60366"),
+            "canvas_mcp.core.cache.resolve_numeric_course_id",
+            new=AsyncMock(return_value=("60366", None)),
         ), patch(
             "canvas_mcp.tools.messaging.make_canvas_request",
             new=fake_canvas_request,
@@ -207,7 +207,7 @@ class TestMessagingTools:
     async def test_peer_review_inbox_messages_report_preflight_failure_as_unsent(self):
         """Unexpected preflight failures must still make the no-send result explicit."""
         with patch(
-            "canvas_mcp.core.cache.get_course_id",
+            "canvas_mcp.core.cache.resolve_numeric_course_id",
             new=AsyncMock(side_effect=RuntimeError("cache unavailable")),
         ):
             tool = get_educator_tool_function("send_peer_review_inbox_messages")

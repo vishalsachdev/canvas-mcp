@@ -10,7 +10,12 @@ from .client import fetch_all_paginated_results, make_canvas_request
 from .credentials import get_request_course_labels, is_http_request_active
 from .logging import log_error, log_info
 from .untrusted_content import fence_untrusted_inline
-from .validation import coerce_canvas_id, path_segment_error, validate_params
+from .validation import (
+    NumericCourseId,
+    coerce_canvas_id,
+    path_segment_error,
+    validate_params,
+)
 
 # Global cache for course codes to IDs
 course_code_to_id_cache: dict[str, str] = {}
@@ -408,7 +413,7 @@ async def resolve_numeric_course_id(
     course_identifier: str | int,
     *,
     courses: Iterable[Any] | None = None,
-) -> tuple[str | None, str | None]:
+) -> tuple[NumericCourseId | None, str | None]:
     """Resolve any accepted course identifier to a numeric Canvas course ID.
 
     Returns ``(course_id, None)`` or ``(None, error)``; the error always
@@ -462,7 +467,7 @@ async def resolve_numeric_course_id(
         # token is not sent then, so it needs no path check.
         local, error = match_course(raw, courses) if courses is not None else _match_cached(raw)
         if local is not None or error:
-            return local, error
+            return _adopt_course_id(local, error)
         if not is_safe_sis_course_form(raw):
             return None, (
                 f"{not_found}: the value after sis_course_id: must be a single "
@@ -477,17 +482,29 @@ async def resolve_numeric_course_id(
 
     if courses is not None:
         records = course_records(courses)
-        found, error = _match_course(raw, records)
-        if found is not None or error:
-            return found, error
+        matched, error = _match_course(raw, records)
+        if matched is not None or error:
+            return _adopt_course_id(matched, error)
         return None, _course_suggestions(raw, records) or not_listed
 
-    found, error = _match_cached(raw)
-    if found is not None or error:
-        return found, error
+    matched, error = _match_cached(raw)
+    if matched is not None or error:
+        return _adopt_course_id(matched, error)
     if not await _refresh_after_miss() and not course_records_cache:
         return None, f"{not_found}: your course list could not be loaded from Canvas."
-    found, error = _match_cached(raw)
-    if found is not None or error:
-        return found, error
+    matched, error = _match_cached(raw)
+    if matched is not None or error:
+        return _adopt_course_id(matched, error)
     return None, _course_suggestions(raw, course_records_cache) or not_listed
+
+
+def _adopt_course_id(
+    course_id: str | None, error: str | None
+) -> tuple[NumericCourseId | None, str | None]:
+    """Return a matched id only when ``coerce_canvas_id`` accepts it."""
+    if course_id is None:
+        return None, error
+    numeric = coerce_canvas_id(course_id)
+    if numeric is None:
+        return None, error or f"Could not find course {course_id}"
+    return numeric, error

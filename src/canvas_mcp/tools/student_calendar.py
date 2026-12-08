@@ -72,7 +72,12 @@ from ..core.untrusted_content import (
     fence_untrusted_inline,
     format_canvas_error,
 )
-from ..core.validation import coerce_canvas_id, validate_params
+from ..core.validation import (
+    NumericCourseId,
+    coerce_canvas_id,
+    course_context_code,
+    validate_params,
+)
 from ..core.write_confirmation import (
     ConfirmationGuard,
     preview_with_token,
@@ -323,7 +328,7 @@ def _planner_date_matches(returned: Any, requested: str, canvas_zone: Any) -> bo
 
 async def _resolve_numeric_course_id(
     course_identifier: str | int,
-) -> tuple[str | None, str | None]:
+) -> tuple[NumericCourseId | None, str | None]:
     """Resolve a course code/name/SIS id/Canvas id to a numeric id.
 
     Planner notes take ``course_id`` as an integer, and course policy and
@@ -354,9 +359,9 @@ async def _course_display(course_id: Any) -> str:
     return code or f"course {course_id}"
 
 
-def _course_of_context(context_code: Any) -> str | None:
+def _course_of_context(context_code: Any) -> NumericCourseId | None:
     match = _COURSE_CONTEXT.match(str(context_code or ""))
-    return str(match.group(1)) if match else None
+    return coerce_canvas_id(match.group(1)) if match else None
 
 
 async def _calendar_event_courses(
@@ -745,7 +750,7 @@ def register_student_calendar_tools(mcp: FastMCP) -> None:
             if course_error:
                 return course_error
             assert course_id is not None
-            contexts = [f"course_{course_id}"]
+            contexts = [course_context_code(course_id)]
             labels[contexts[0]] = await _course_display(course_id)
         else:
             courses = await fetch_all_paginated_results(
@@ -759,7 +764,7 @@ def register_student_calendar_tools(mcp: FastMCP) -> None:
                 course_id = coerce_canvas_id(course.get("id", "")) if isinstance(course, dict) else None
                 if course_id is None:
                     continue
-                code = f"course_{course_id}"
+                code = course_context_code(course_id)
                 contexts.append(code)
                 active_courses.add(course_id)
                 labels[code] = str(course.get("course_code") or course.get("name") or code)
@@ -848,7 +853,7 @@ def register_student_calendar_tools(mcp: FastMCP) -> None:
             event.get("context_code")
         )
         if course_id:
-            labels[f"course_{course_id}"] = await _course_display(course_id)
+            labels[course_context_code(course_id)] = await _course_display(course_id)
 
         lines = [_format_event(event, labels, my_context, include_description=True)]
         if event.get("location_address"):
@@ -886,12 +891,13 @@ def register_student_calendar_tools(mcp: FastMCP) -> None:
             return window_error
 
         params: dict[str, Any] = {"start_date": start, "end_date": end, "per_page": 100}
-        course_id: str | None = None
+        course_id: NumericCourseId | None = None
         if course_identifier is not None:
-            course_id, course_error = await _resolve_numeric_course_id(course_identifier)
-            if course_error:
-                return course_error
-            params["context_codes[]"] = [f"course_{course_id}"]
+            resolved_course, course_error = await _resolve_numeric_course_id(course_identifier)
+            if course_error or resolved_course is None:
+                return course_error or f"Error: Could not find course {course_identifier}"
+            course_id = resolved_course
+            params["context_codes[]"] = [course_context_code(course_id)]
 
         notes = await fetch_all_paginated_results("/planner_notes", params=params)
         if _is_error(notes) or not isinstance(notes, list):
@@ -1250,7 +1256,7 @@ def register_student_calendar_tools(mcp: FastMCP) -> None:
             # create/update run sync_module_requirement_done on it.
             module_courses: set[str] = set()
             # Ids Canvas may have stored this item's override under.
-            stored_ids = {validated}
+            stored_ids: set[str] = {validated}
             if plannable_type == "planner_note":
                 my_id, me_error = await _my_user_id()
                 if me_error:

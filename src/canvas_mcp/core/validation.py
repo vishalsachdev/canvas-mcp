@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import (
     Any,
     Literal,
+    NewType,
     TypeVar,
     Union,
     cast,
@@ -386,8 +387,12 @@ def validate_params(func: F) -> F:
 
 _NUMERIC_CANVAS_ID = re.compile(r"^[0-9]+$")
 
+# A numeric Canvas course id. Only coerce_canvas_id and
+# resolve_numeric_course_id produce one; a course code or SIS form is not one.
+NumericCourseId = NewType("NumericCourseId", str)
 
-def coerce_canvas_id(value: str | int) -> str | None:
+
+def coerce_canvas_id(value: str | int) -> NumericCourseId | None:
     """Return a Canvas ID's canonical digit string, or None if it is not one.
 
     Tool parameters are typed ``str | int`` so callers may pass either form, but
@@ -402,7 +407,18 @@ def coerce_canvas_id(value: str | int) -> str | None:
     one passes through ``get_course_id`` only if ``path_segment_error`` accepts it.)
     """
     text = str(value).strip()
-    return text if _NUMERIC_CANVAS_ID.match(text) else None
+    return NumericCourseId(text) if _NUMERIC_CANVAS_ID.match(text) else None
+
+
+def course_context_code(course_id: NumericCourseId) -> str:
+    """Canvas context code for one course: ``course_<numeric id>``.
+
+    The only function that builds that string. Callers holding a course code,
+    name, or ``sis_course_id:`` form resolve it with ``resolve_numeric_course_id``
+    first. A role sub-context such as ``course_<id>_teachers`` appends its
+    suffix to this result.
+    """
+    return f"course_{course_id}"
 
 
 _PATH_DELIMITERS = ("/", "\\", "?", "#")

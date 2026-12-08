@@ -10,11 +10,16 @@ from typing import Any
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from ..core.cache import get_course_code, get_course_id
+from ..core.cache import get_course_code, get_course_id, resolve_numeric_course_id
 from ..core.client import fetch_all_paginated_results, make_canvas_request
 from ..core.dates import format_date, parse_date
 from ..core.untrusted_content import fence_untrusted_inline
-from ..core.validation import numeric_id_error, validate_params
+from ..core.validation import (
+    coerce_canvas_id,
+    course_context_code,
+    numeric_id_error,
+    validate_params,
+)
 
 
 def _planner_submission_status(submissions: Any) -> str:
@@ -115,7 +120,10 @@ async def _fetch_planner_peer_reviews(
         "per_page": 100,
     }
     if course_id is not None:
-        params["context_codes[]"] = [f"course_{course_id}"]
+        numeric_course = coerce_canvas_id(course_id)
+        if numeric_course is None:
+            return [], f"course id {course_id} is not a numeric Canvas course id"
+        params["context_codes[]"] = [course_context_code(numeric_course)]
 
     items = await fetch_all_paginated_results("/planner/items", params=params)
 
@@ -615,7 +623,10 @@ def register_student_tools(mcp: FastMCP) -> None:
             return "\n".join(output_lines)
 
         if course_identifier:
-            course_ids = [await get_course_id(course_identifier)]
+            numeric_course, course_error = await resolve_numeric_course_id(course_identifier)
+            if numeric_course is None:
+                return f"Error: {course_error or 'Could not find course'}"
+            course_ids = [numeric_course]
         else:
             # Get all active courses
             courses = await fetch_all_paginated_results(

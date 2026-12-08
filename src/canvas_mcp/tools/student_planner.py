@@ -16,7 +16,7 @@ from ..core.client import fetch_all_paginated_results, make_canvas_request
 from ..core.config import get_config
 from ..core.dates import format_date, parse_date
 from ..core.untrusted_content import fence_untrusted_inline, format_canvas_error
-from ..core.validation import validate_params
+from ..core.validation import course_context_code, validate_params
 from .student_tools import _planner_submission_status
 
 
@@ -172,7 +172,7 @@ def register_student_planner_tools(mcp: FastMCP) -> None:
             'end_date': upper.strftime('%Y-%m-%dT%H:%M:%SZ'), 'per_page': 100,
         }
         if course_id is not None:
-            params['context_codes[]'] = [f'course_{course_id}']
+            params['context_codes[]'] = [course_context_code(course_id)]
         if incomplete_only:
             params['filter'] = 'incomplete_items'
         items = await fetch_all_paginated_results('/planner/items', params=params)

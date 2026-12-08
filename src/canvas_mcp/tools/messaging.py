@@ -17,7 +17,12 @@ from ..core.untrusted_content import (
     fence_untrusted,
     fence_untrusted_fields,
 )
-from ..core.validation import numeric_id_error, path_segment_error, validate_params
+from ..core.validation import (
+    course_context_code,
+    numeric_id_error,
+    path_segment_error,
+    validate_params,
+)
 from ..core.write_confirmation import ConfirmationGuard, redeem_confirmation
 from ..core.write_outcome import NO_WRITE_STATUSES, RequestFailure, WriteOutcome
 
@@ -27,6 +32,25 @@ _BULK_MESSAGE_GUARD = ConfirmationGuard()
 _SEND_CONVERSATION_GUARD = ConfirmationGuard()
 _REMINDER_GUARD = ConfirmationGuard()
 _CAMPAIGN_GUARD = ConfirmationGuard()
+
+
+async def _resolved_course_context(
+    course_identifier: str | int, context_code: str | None
+) -> str | dict[str, Any]:
+    """The context code to send, or an error dict.
+
+    An explicit ``context_code`` is kept. Otherwise the identifier is resolved
+    to a numeric course id first: ``course_<course code>`` is not a Canvas
+    context code.
+    """
+    if context_code:
+        return context_code
+    from ..core.cache import resolve_numeric_course_id
+
+    numeric, error = await resolve_numeric_course_id(course_identifier)
+    if numeric is None:
+        return {"error": error or f"Could not find course {course_identifier}"}
+    return course_context_code(numeric)
 
 
 def _fence_conversation_fields(conversation: Any) -> None:
@@ -238,11 +262,14 @@ async def _post_conversation(
         "force_new": force_new,
     }
 
-    # Add context_code if provided, otherwise construct from course_identifier
+    # Add context_code if provided, otherwise build course_<numeric id>.
     if context_code:
         data["context_code"] = context_code
     else:
-        data["context_code"] = f"course_{course_identifier}"
+        resolved_context = await _resolved_course_context(course_identifier, None)
+        if isinstance(resolved_context, dict):
+            return resolved_context
+        data["context_code"] = resolved_context
 
     if attachment_ids:
         data["attachment_ids[]"] = attachment_ids
@@ -571,6 +598,10 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
         if validation_error:
             return {"error": validation_error}
 
+        effective_context = await _resolved_course_context(course_identifier, context_code)
+        if isinstance(effective_context, dict):
+            return effective_context
+
         # EVERY send takes the preview→confirm two-step (issue 239,
         # GHSA-hmr8). One-to-one messages used to go out on the first call,
         # which let a prompt-injected model send course data to a single
@@ -586,7 +617,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
             body,
             str(group_conversation),
             str(bulk_message),
-            context_code or "",
+            effective_context,
             mode,
             str(force_new),
             json.dumps(attachment_ids or []),
@@ -602,7 +633,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
                 "subject": subject,
                 "body": body,
                 "attachment_ids": attachment_ids or [],
-                "context_code": context_code or f"course_{course_identifier}",
+                "context_code": effective_context,
                 "group_conversation": group_conversation,
                 "bulk_message": bulk_message,
                 "mode": mode,
@@ -630,7 +661,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
                 body,
                 group_conversation,
                 bulk_message,
-                context_code,
+                effective_context,
                 mode,
                 force_new,
                 attachment_ids,
@@ -686,9 +717,14 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
 
         dispatch_started = False
         try:
-            from ..core.cache import get_course_id
+            from ..core.cache import resolve_numeric_course_id
 
-            course_id = await get_course_id(course_identifier)
+            course_id, course_error = await resolve_numeric_course_id(course_identifier)
+            if course_id is None:
+                return {
+                    "error": course_error or f"Could not find course {course_identifier}",
+                    "nothing_sent": True,
+                }
             permissions = await make_canvas_request(
                 "get",
                 f"/courses/{course_id}/permissions",
@@ -784,7 +820,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
                 body,
                 group_conversation=True,
                 bulk_message=True,
-                context_code=f"course_{course_id}",
+                context_code=course_context_code(course_id),
                 mode="sync",
                 force_new=False,
                 attachment_ids=None,
@@ -848,6 +884,10 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
         if contains_fence_markers(subject_template) or contains_fence_markers(body_template):
             return {"error": FENCE_LEAK_ERROR}
 
+        effective_context = await _resolved_course_context(course_identifier, context_code)
+        if isinstance(effective_context, dict):
+            return {**effective_context, "nothing_sent": True}
+
         # Bind the confirmation to the exact request: same course, same
         # recipients (order included — it is what the preview showed), same
         # templates, same delivery options, same caller. Canonical JSON so
@@ -857,7 +897,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
             json.dumps(recipient_data, sort_keys=True, default=str),
             subject_template,
             body_template,
-            context_code or "",
+            effective_context,
             mode,
         )
 
@@ -941,7 +981,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
                         message["body"],
                         group_conversation=True,
                         bulk_message=False,  # Individual messages
-                        context_code=context_code or f"course_{course_identifier}",
+                        context_code=effective_context,
                         mode=mode,
                         force_new=False,
                         attachment_ids=None,
@@ -1174,7 +1214,7 @@ def register_educator_messaging_tools(mcp: FastMCP) -> None:
                     batch["body"],
                     group_conversation=True,
                     bulk_message=True,
-                    context_code=f"course_{course_id}",
+                    context_code=course_context_code(course_id),
                     mode="sync",
                     force_new=False,
                     attachment_ids=None,
