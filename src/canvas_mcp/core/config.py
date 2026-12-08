@@ -463,12 +463,12 @@ def validate_config() -> bool:
 
     if not config.canvas_api_token:
         log_error("CANVAS_API_TOKEN environment variable is required")
-        log_error("Please set CANVAS_API_TOKEN in your .env file")
+        log_error("Please set CANVAS_API_TOKEN in your MCP client's env block, or in a .env file if you installed from a local clone")
         return False
 
     if not config.canvas_api_url:
         log_error("CANVAS_API_URL environment variable is required")
-        log_error("Please set CANVAS_API_URL in your .env file")
+        log_error("Please set CANVAS_API_URL in your MCP client's env block, or in a .env file if you installed from a local clone")
         return False
 
     # Diagnose a CANVAS_API_URL that can't reach Canvas. The triple-slash case

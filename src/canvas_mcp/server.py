@@ -730,8 +730,11 @@ def main() -> None:
     else:
         # stdio mode: .env credentials are required (single-user, env-based auth)
         if not validate_config():
-            log_error("Please check your .env file configuration")
-            log_error("Use the env.template file as a reference")
+            log_error(
+                "Please set CANVAS_API_TOKEN and CANVAS_API_URL in your MCP "
+                "client's env block, or in a .env file if you installed from a local clone"
+            )
+            log_error("Use the env.template file as a reference for a local clone")
             sys.exit(1)
 
     # Handle special commands

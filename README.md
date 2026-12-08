@@ -18,20 +18,44 @@ MCP server for Canvas LMS with **up to 131 tools** and **8 agent skills**. Desig
 > to edit, publish, grade, or message, see [Enable specific write tools](#enable-specific-write-tools)
 > before upgrading. The v1.18.0 Claude Desktop bundle predates the new setting.
 
-**1. Install the MCP server** (everything else, including the skills, needs it running):
+### Faculty quick start
 
-- **Claude Desktop:** download `canvas-mcp.mcpb` from the [latest release](https://github.com/vishalsachdev/canvas-mcp/releases/latest) and double-click it. It prompts for your Canvas URL and token; no terminal needed. [Details](#install-as-a-claude-desktop-extension-easiest).
-- **Cursor, Zed, Windsurf, Continue, Claude Code and other clients:** `pip install` into a virtualenv, add your token to `.env`, and point your client at the `canvas-mcp-server` binary. [Local Installation](#local-installation) has the per-client config blocks.
+**Claude Desktop:** download `canvas-mcp.mcpb` from the [latest release](https://github.com/vishalsachdev/canvas-mcp/releases/latest) and double-click it. It prompts for your Canvas URL and token. The URL must include `/api/v1`. No terminal needed. [Details and Windows notes](#install-as-a-claude-desktop-extension-easiest).
 
-**2. Verify:** `canvas-mcp-server --test` should report a successful Canvas connection. Then restart your client.
+**Cursor, Claude Code, and other clients:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), then add this to the client config. Put your token and Canvas URL in the client's `env` block. A `.env` file in the current directory is not loaded for this path.
 
-**3. Optional: add the workflow skills.** These teach your agent the multi-step recipes (weekly plan, morning check, bulk grading, peer review, course QC) on top of the tools:
+```json
+{
+  "mcpServers": {
+    "canvas-api": {
+      "command": "uvx",
+      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
+      "env": {
+        "CANVAS_API_TOKEN": "your_token",
+        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
+      }
+    }
+  }
+}
+```
+
+Cursor reads `~/.cursor/mcp.json` on macOS and Linux, and `%USERPROFILE%\.cursor\mcp.json` on Windows. A project file at `.cursor/mcp.json` also works.
+
+The one-liner `uvx --from canvas-mcp canvas-mcp-server` works with the published PyPI package. After a release that includes the `canvas-mcp` console script, `uvx canvas-mcp` is an equivalent short form.
+
+Get a Canvas API token from **Canvas → Account → Settings → New Access Token**. Some institutions issue tokens by request form instead. Illinois steps are under [Configure Environment](#2-configure-environment).
+
+**Verify:** after you have a token, `uvx --from canvas-mcp canvas-mcp-server --test` should report a successful Canvas connection. Then restart your client.
+
+**Optional: add the workflow skills.** These teach your agent the multi-step recipes (weekly plan, morning check, bulk grading, peer review, course QC) on top of the tools:
 
 ```bash
 npx skills add vishalsachdev/canvas-mcp
 ```
 
 See [Agent Skills](#-agent-skills) for the list. If your agent is Claude Code, the same recipes are also available as slash commands.
+
+For a source install (`git clone` and a virtualenv), see [Local Installation](#local-installation).
 
 ## For AI Agents
 
@@ -389,6 +413,18 @@ access to whole tools, and Canvas applies the permissions of the caller's token.
 
 ## Local Installation
 
+### Install from PyPI with uvx
+
+If you already have [uv](https://docs.astral.sh/uv/getting-started/installation/), you do not need to clone the repo:
+
+```bash
+uvx --from canvas-mcp canvas-mcp-server --help
+```
+
+Put `CANVAS_API_TOKEN` and `CANVAS_API_URL` in your MCP client's `env` block, as shown in the [Faculty quick start](#faculty-quick-start). Do not rely on a `.env` file for this path. A PyPI or `uvx` install does not load `.env` from the current directory.
+
+The rest of this section is the source install (`git clone`, virtualenv, and a `.env` file).
+
 ### 1. Install Dependencies
 
 ```bash
@@ -446,7 +482,23 @@ Canvas MCP is designed for MCP-compatible clients. Below are configuration examp
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
-**Configuration:**
+**Recommended (uvx, no clone):**
+```json
+{
+  "mcpServers": {
+    "canvas-api": {
+      "command": "uvx",
+      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
+      "env": {
+        "CANVAS_API_TOKEN": "your_token",
+        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
+      }
+    }
+  }
+}
+```
+
+**From a local clone:**
 ```json
 {
   "mcpServers": {
@@ -457,7 +509,7 @@ Canvas MCP is designed for MCP-compatible clients. Below are configuration examp
 }
 ```
 
-**Note**: Use the absolute path to your virtualenv binary to avoid issues with shell-specific PATH entries (e.g., pyenv shims).
+**Note**: For the clone path, use the absolute path to your virtualenv binary to avoid issues with shell-specific PATH entries (e.g., pyenv shims). A `.env` file at the repo root is loaded for that path. For `uvx`, put credentials in the `env` block instead.
 
 </details>
 
@@ -488,10 +540,26 @@ Run `codex mcp list` to verify the registration, then restart Codex. In the Code
 <summary><strong>Cursor</strong></summary>
 
 **Configuration file location:**
-- **macOS/Linux**: `~/.cursor/mcp_config.json`
-- **Windows**: `%USERPROFILE%\.cursor\mcp_config.json`
+- **macOS/Linux**: `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project)
+- **Windows**: `%USERPROFILE%\.cursor\mcp.json`
 
-**Configuration:**
+**Recommended (uvx, no clone):**
+```json
+{
+  "mcpServers": {
+    "canvas-api": {
+      "command": "uvx",
+      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
+      "env": {
+        "CANVAS_API_TOKEN": "your_token",
+        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
+      }
+    }
+  }
+}
+```
+
+**From a local clone:**
 ```json
 {
   "mcpServers": {
