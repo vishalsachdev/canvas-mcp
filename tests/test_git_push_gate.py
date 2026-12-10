@@ -255,6 +255,8 @@ def test_settings_that_widen_a_push_ask() -> None:
     tags = variant(settings={"push.followTags": "true"})
     assert "followTags" in (decide("git push origin feature", tags) or "")
     assert decide("git push origin feature", variant(settings={"push.followTags": "false"})) is None
+    pushurl = variant(settings={"remote.origin.pushurl": "https://example.invalid/other.git"})
+    assert "pushurl" in (decide("git push origin feature", pushurl) or "")
     submodules = variant(settings={"push.recurseSubmodules": "on-demand"})
     assert "recurseSubmodules" in (decide("git push origin feature", submodules) or "")
 
@@ -303,6 +305,8 @@ BRANCH_CAN_CHANGE = [
     "make release && git push",
     "gh pr checkout 12 && git push",
     "git rebase other main && git push",
+    "git branch --set-upstream-to=origin/main && git push",
+    "git branch -u origin/main && git push",
     "git rebase --onto other feature main; git push",
     "git stash branch main && git push",
     "python3 tools/release.py && git push",
@@ -339,6 +343,10 @@ def test_alias_is_followed_even_without_the_word_push() -> None:
     assert "alias that runs a push" in (decide("git up", aliased) or "")
     assert decide("git p origin feature", aliased) is None
     assert decide("git -C /work/other p -u origin feature", aliased, cwd=None) is None
+    chained = variant(settings={"alias.a": "b", "alias.b": "c --quiet", "alias.c": "push origin main"})
+    assert "pushes to main" in (decide("git a", chained) or "")
+    loop = variant(settings={"alias.a": "b", "alias.b": "a"})
+    assert "cannot follow" in (decide("git a", loop) or "")
     # Without an alias an unknown subcommand is not a push.
     assert decide("git p origin main") is None
 

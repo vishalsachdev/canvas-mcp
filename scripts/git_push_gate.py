@@ -26,8 +26,9 @@ the command runs. It guards against a mistaken push, not against a command
 written to deceive it. It does not see a push made from inside a script file, a
 Makefile target or a program. A subcommand held in a variable (`git $X origin main`)
 asks only when the command text also contains "push" somewhere. A git alias
-is followed one level; an alias that runs a shell command asks if it holds
-the word "push". A short destination is checked against local tags only.
+is followed to the built-in it names; an alias that runs a shell command asks
+if it holds the word "push". A short destination is checked against local tags
+only. A URL rewritten by `url.<base>.pushInsteadOf` is not followed.
 
 The shell parsing (`_closing`, `_flatten`, `_segments`) is the tested parser of
 `gh_write_gate.py` in vishalsachdev/canvas-mcp, plus the file-descriptor fix in
@@ -547,6 +548,9 @@ def _check_push(
         return f"remote.{remote}.mirror sends every ref"
     if repo.config(f"remote.{remote}.push") is not None:
         return f"remote.{remote}.push changes what a push sends"
+    if repo.config(f"remote.{remote}.pushurl") is not None:
+        # The recorded default branch describes the fetch URL, not this one.
+        return f"remote.{remote}.pushurl sends the push to another address"
     default = repo.default_branch(remote)
     if default is None:
         return (
@@ -618,9 +622,11 @@ def _note_git(sub: str, args: list[str], state: _State) -> None:
     if sub in SAFE_GIT and not checks_out:
         return
     if sub == "branch":
-        if not words:
+        # `--set-upstream-to=origin/main` carries its value in the same word.
+        edits = BRANCH_EDIT_FLAGS & {f.partition("=")[0] for f in flags}
+        if not edits and not words:
             return  # a listing
-        if not BRANCH_EDIT_FLAGS & set(flags):
+        if not edits:
             state.created.add(words[0])
             return
     elif sub in ("checkout", "switch"):
@@ -710,19 +716,25 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
                 state.moved = state.moved or "a git command the gate cannot read"
                 state.settings_changed = state.settings_changed or "a git command the gate cannot read"
                 continue
-            if sub not in SAFE_GIT | MOVING_GIT:
-                # Not a built-in the gate knows: it can be an alias for push.
+            hops = 0
+            while sub not in SAFE_GIT | MOVING_GIT:
+                # Not a built-in the gate knows: it can be an alias, also for push.
                 where, _ = _repo_path(state, dirs, grouped)
                 alias = open_repo(where or os.path.expanduser("~")).config(f"alias.{sub}")
-                if alias and alias.startswith("!"):
+                if not alias:
+                    break
+                if alias.startswith("!"):
                     if "push" in alias:
                         return f"git {sub} is an alias that runs a push"
-                elif alias:
-                    try:
-                        expansion = shlex.split(alias)
-                    except ValueError:
-                        return f"git {sub} is an alias the gate cannot read"
-                    sub, args = expansion[0], expansion[1:] + args
+                    break
+                hops += 1
+                try:
+                    expansion = shlex.split(alias)
+                except ValueError:
+                    expansion = []
+                if not expansion or expansion[0].startswith("-") or hops > 5:
+                    return f"git {sub} is an alias the gate cannot follow"
+                sub, args = expansion[0], expansion[1:] + args
             if sub == "push":
                 reason = _check_push(direct, dirs, args, state, grouped, open_repo)
                 if reason:
