@@ -432,6 +432,39 @@ def test_variable_with_a_fixed_path_is_followed() -> None:
     assert "-C path" in (decide("W=/work/other true; git -C $W push origin feature") or "")
 
 
+def test_git_command_inside_a_substitution_counts() -> None:
+    assert "name the branch" in (decide("status=$(git switch main 2>&1); git push") or "")
+    assert "name the branch" in (decide("git push; x=`git checkout main`") or "")
+    assert "can change git settings" in (
+        decide("x=$(git remote set-url origin https://example.invalid/x.git); git push origin feature") or ""
+    )
+    # A read inside a substitution changes nothing.
+    assert decide("b=$(git rev-parse --abbrev-ref HEAD); echo $b; git push") is None
+    assert decide("n=$(git status --porcelain | wc -l); git push origin feature") is None
+
+
+def test_push_run_by_another_git_command_asks() -> None:
+    assert "through git submodule" in (decide("git submodule foreach git push origin main") or "")
+    assert "run by git submodule" in (decide("git submodule foreach 'git push origin main'") or "")
+    assert "through git bisect" in (decide("git bisect run git push origin main") or "")
+
+
+def test_command_word_that_is_not_fixed_asks() -> None:
+    assert "not a fixed word" in (decide("$(which git) push origin main") or "")
+    assert "not a fixed word" in (decide("`which git` push origin main") or "")
+    assert "not a fixed word" in (decide("G=git; $G push origin main") or "")
+    assert "not a fixed word" in (decide("c='git push origin main'; $c") or "")
+    # A variable command with no push in sight is left alone.
+    assert decide("$EDITOR notes.md; git status") is None
+
+
+def test_push_text_in_a_variable_run_by_eval_asks() -> None:
+    assert "run by eval" in (decide("c='git push origin main'; eval $c") or "")
+    assert "run by bash" in (decide("c='git push origin main'; bash -c \"$c\"") or "")
+    assert "runs a variable" in (decide("c='git push origin main'; d=$c; eval $d") or "")
+    assert decide("m='explain git push'; echo $m; git push origin feature") is None
+
+
 def test_cd_inside_a_group_asks() -> None:
     reason = decide("(cd /work/other && git status) && git push origin feature")
     assert "inside a group" in (reason or "")

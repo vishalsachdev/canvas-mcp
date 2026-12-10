@@ -420,6 +420,7 @@ class _State:
         self.chain = 0  # counts runs of commands joined by `&&` or a pipe
         self.here_chain: int | None = None  # the cd is only sure inside this chain
         self.vars: dict[str, str] = {}  # shell variables set to a fixed value
+        self.push_text = False  # a variable was given text that holds a push
 
     def change_dir(self, path: str | None, unconditional: bool) -> None:
         """Record a cd. It is sure everywhere only if it always runs and the target exists."""
@@ -646,6 +647,43 @@ def _note_git(sub: str, args: list[str], state: _State) -> None:
     state.moved = state.moved or f"git {sub}"
 
 
+def _note_inner(text: str, state: _State) -> None:
+    """Record git commands inside a command substitution: `x=$(git switch main)`.
+
+    Their place in the order of the command is not tracked, so they count as
+    having run before every push.
+    """
+    if not GIT_WORD.search(text):
+        return
+    unreadable = "a git command inside a substitution"
+    try:
+        flat, deeper, _ = _flatten(text)
+        segments = _segments(flat)
+    except ValueError:
+        state.moved = state.moved or unreadable
+        state.settings_changed = state.settings_changed or unreadable
+        return
+    for sub_text in deeper:
+        _note_inner(sub_text, state)
+    for _op, words in segments:
+        k = 0
+        while k < len(words) and (ASSIGNMENT.match(words[k]) or words[k] in PREFIX_WORDS):
+            k += 1
+        rest = words[k:]
+        if not rest:
+            continue
+        if _is_git(rest[0]):
+            _dirs, sub, args, problem = _git_command(rest[1:])
+            if problem or sub is None or _dynamic(sub) or sub not in SAFE_GIT | MOVING_GIT:
+                state.moved = state.moved or unreadable
+                state.settings_changed = state.settings_changed or unreadable
+            else:
+                _note_git(sub, args, state)
+        elif any(_is_git(w) for w in rest[1:]) or os.path.basename(rest[0]) in CODE_RUNNERS:
+            state.moved = state.moved or unreadable
+            state.settings_changed = state.settings_changed or unreadable
+
+
 def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str | None:
     """Return a reason to ask, or None when the command holds no risky push."""
     if not GIT_WORD.search(command):
@@ -669,6 +707,8 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
     doc_git = any(GIT_WORD.search(body) for body, _ in docs)
     grouped = any("(" in op or ")" in op for op, _ in segments)
     state = _State(cwd)
+    for text in inner:
+        _note_inner(text, state)
     for index, (op, words) in enumerate(segments):
         if op not in ("&&", "|", "|&"):
             state.next_chain()
@@ -688,6 +728,8 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
                 state.git_env = True
             for word in direct + [w for w in rest[1:] if ASSIGNMENT.match(w)]:
                 var, _, value = word.partition("=")
+                if _mentions_push(value):
+                    state.push_text = True
                 if _dynamic(value) or grouped:
                     state.vars.pop(var, None)
                 else:
@@ -744,14 +786,28 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
                 if reason:
                     return reason
             else:
+                # `git submodule foreach git push origin main`, `git bisect run git push`.
+                for n, word in enumerate(args):
+                    if _is_git(word) and any("push" in w for w in args[n + 1 :]):
+                        return f"a push run through git {sub}"
+                if sub in ("submodule", "bisect") and any(_mentions_push(w) for w in args):
+                    return f"a push inside text run by git {sub}"
                 _note_git(sub, args, state)
             continue
         for n, word in enumerate(rest[1:], start=1):
             if _is_git(word) and any("push" in w for w in rest[n + 1 :]):
                 return f"a push run through {name}"
+        if _dynamic(rest[0]):
+            # `$(which git) push`, `$GIT push`, or `$CMD` where CMD holds "git push ...".
+            if state.push_text or any("push" in w for w in rest[1:]):
+                return "a push whose command word is not a fixed word"
+            state.moved = state.moved or "a command the gate cannot read"
+            continue
         runs_code = name in CODE_RUNNERS or name.startswith("python")
-        if runs_code and any(_mentions_push(w) for w in rest[1:]):
+        if runs_code and any(_mentions_push(state.expand(w)) for w in rest[1:]):
             return f"a push inside text run by {name}"
+        if runs_code and state.push_text and any(_dynamic(w) for w in rest[1:]):
+            return f"a variable holds a push and {name} runs a variable"
         if runs_code and doc_push:
             return f"a push inside a here-document, and the command runs {name}"
         inline = name in INLINE_CODE or name.startswith("python")
