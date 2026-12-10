@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,8 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 REPO = "/work/repo"
+# The hook reads POSIX paths; these cases follow a cd or a -C path (CI also runs on Windows).
+posix_paths = pytest.mark.skipif(os.name == "nt", reason="the hook reads POSIX paths")
 
 
 class FakeRepo:
@@ -84,7 +87,7 @@ ALLOWED = [
     "git push origin other",
     "git push --dry-run origin feature",
     "git -C /work/other push -u origin feature",
-    "cd /work/other && git push -u origin feature",
+    pytest.param("cd /work/other && git push -u origin feature", marks=posix_paths),
     "git add -A && git commit -q -m 'fix the push gate' && git push",
     "git status; git push origin feature",
     "git checkout -b fix/new && git push -u origin fix/new",
@@ -335,6 +338,7 @@ def test_new_name_after_a_tag_command_asks() -> None:
     assert "tag" in (reason or "")
 
 
+@posix_paths
 def test_alias_is_followed_even_without_the_word_push() -> None:
     aliased = variant(settings={"alias.p": "push", "alias.pm": "push origin main", "alias.up": "!git push origin main"})
     assert "pushes to main" in (decide("git p origin main", aliased) or "")
@@ -379,6 +383,7 @@ def test_submodule_recurse_fallback_asks() -> None:
     assert decide("git push origin feature", off) is None
 
 
+@posix_paths
 def test_cd_that_may_not_run_asks(tmp_path: Path) -> None:
     there = variant(known_paths={REPO, str(tmp_path)})
     # The push runs only if the cd did: same `&&` chain.
@@ -405,6 +410,7 @@ def test_cd_that_may_not_run_asks(tmp_path: Path) -> None:
     assert decide("cd /work/missing; git -C /work/repo push origin feature") is None
 
 
+@posix_paths
 def test_cd_decides_the_repository() -> None:
     assert decide("cd /work/other && git push origin feature") is None
     assert "not a git repository" in (decide("cd /tmp && git push origin feature") or "")
@@ -413,6 +419,7 @@ def test_cd_decides_the_repository() -> None:
     assert decide("git -C /work/repo push origin feature", cwd=None) is None
 
 
+@posix_paths
 def test_variable_with_a_fixed_path_is_followed() -> None:
     assert decide("W=/work/other; git -C $W push -q -u origin feature", cwd=None) is None
     assert decide("W=/work/other; cd \"${W}\" && git push origin feature", cwd=None) is None

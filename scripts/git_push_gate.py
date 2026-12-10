@@ -30,6 +30,10 @@ is followed to the built-in it names; an alias that runs a shell command asks
 if it holds the word "push". A short destination is checked against local tags
 only. A URL rewritten by `url.<base>.pushInsteadOf` is not followed.
 
+Paths are read as POSIX paths. Where Python runs on Windows paths, a push after
+a `cd`, or with `git -C`, can ask although it is a plain branch push; the
+tests for those cases are skipped there.
+
 The shell parsing (`_closing`, `_flatten`, `_segments`) is the tested parser of
 `gh_write_gate.py` in vishalsachdev/canvas-mcp, plus the file-descriptor fix in
 `_flatten`. This file has no imports outside the standard library, so it can be
