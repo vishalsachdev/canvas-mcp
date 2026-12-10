@@ -1,0 +1,419 @@
+"""Tests for scripts/git_push_gate.py, the PreToolUse hook that gates `git push`.
+
+Each case states the command an agent would type and whether the hook must ask.
+The fake repository answers the questions the hook puts to git; the last block
+runs the hook against a real repository, so the fake cannot drift from git.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "git_push_gate.py"
+spec = importlib.util.spec_from_file_location("git_push_gate", SCRIPT)
+assert spec and spec.loader
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+REPO = "/work/repo"
+
+
+class FakeRepo:
+    """A repository on branch `feature`, with `main` as the remote's default."""
+
+    branch_name: str | None = "feature"
+    branches = {"feature", "main", "other"}
+    tags = {"v1.2.0"}
+    remote_names = ["origin"]
+    settings: dict[str, str] = {}
+    defaults = {"main"}
+    known_paths = {REPO, "/work/other"}
+    remote_push_mapping = False
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+
+    def is_repo(self) -> bool:
+        return self.path in self.known_paths
+
+    def branch(self) -> str | None:
+        return self.branch_name
+
+    def has_branch(self, name: str) -> bool:
+        return name in self.branches
+
+    def has_tag(self, name: str) -> bool:
+        return name in self.tags
+
+    def remotes(self) -> list[str]:
+        return list(self.remote_names)
+
+    def config(self, key: str) -> str | None:
+        return self.settings.get(key)
+
+    def has_config_like(self, pattern: str) -> bool:
+        return self.remote_push_mapping
+
+    def default_branches(self) -> set[str]:
+        return set(self.defaults)
+
+
+def variant(**changes: object) -> type[FakeRepo]:
+    return type("Variant", (FakeRepo,), changes)
+
+
+def decide(command: str, repo: type[FakeRepo] = FakeRepo, cwd: str | None = REPO) -> str | None:
+    return gate.decide(command, cwd, repo)
+
+
+# --- pushes that must run without a prompt ---------------------------------------
+
+ALLOWED = [
+    "git push",
+    "git push origin",
+    "git push origin feature",
+    "git push -u origin feature",
+    "git push --set-upstream origin feature",
+    "git push -q -u origin feature 2>&1 | tail -2",
+    "git push origin HEAD",
+    "git push origin HEAD:feature",
+    "git push origin HEAD:refs/heads/feature",
+    "git push origin feature:feature",
+    "git push origin other",
+    "git push --dry-run origin feature",
+    "git -C /work/other push -u origin feature",
+    "cd /work/other && git push -u origin feature",
+    "git add -A && git commit -q -m 'fix the push gate' && git push",
+    "git status; git push origin feature",
+    "git checkout -b fix/new && git push -u origin fix/new",
+    "git switch -c fix/new && git commit -m x && git push -u origin fix/new",
+    "pytest -q && git push origin feature",
+    "git pull --rebase -q && git push",
+    "git merge other && git push",
+    "python3 -c 'print(1)' && git push",
+    "python3 - <<'EOF'\nopen('notes.md','a').write(\"it's (done\\n\")\nEOF\ngit add -A && git commit -q -m notes && git push",
+    "cat > notes.md <<'EOF'\nRun git push after the review. Don't skip (it).\nEOF\ngit push origin feature",
+    "git commit -q -F - <<'EOF'\nExplain when git push asks\n\nIt's on main.\nEOF\ngit push origin feature",
+    "GIT_TERMINAL_PROMPT=0 git push origin feature",
+    "git push origin feature && gh pr create --title 'push gate' --body 'adds git push gate'",
+]
+
+
+@pytest.mark.parametrize("command", ALLOWED)
+def test_plain_branch_push_runs(command: str) -> None:
+    assert decide(command) is None
+
+
+# --- commands that are not a push --------------------------------------------------
+
+NOT_A_PUSH = [
+    "git status",
+    "git stash push -m wip",
+    "git commit -m 'explain git push rules'",
+    "git log --grep push",
+    "echo 'run git push later'",
+    "gh pr create --title 'x' --body 'then git push'",
+    "ls .git && echo push",
+    "npm run push-assets",
+]
+
+
+@pytest.mark.parametrize("command", NOT_A_PUSH)
+def test_other_commands_are_left_alone(command: str) -> None:
+    assert decide(command) is None
+
+
+# --- pushes that must ask ----------------------------------------------------------
+
+ASKS = [
+    # protected destinations
+    ("git push origin main", "pushes to main"),
+    ("git push origin HEAD:main", "pushes to main"),
+    ("git push origin feature:main", "pushes to main"),
+    ("git push origin feature:refs/heads/main", "pushes to main"),
+    ("git push origin feature other:staging", "pushes to staging"),
+    ("git push origin feature:release/1.2", "pushes to release/1.2"),
+    ("git push origin feature:gh-pages", "pushes to gh-pages"),
+    # force, delete, tags, bulk
+    ("git push -f origin feature", "flag"),
+    ("git push --force origin feature", "flag"),
+    ("git push --force-with-lease origin feature", "flag"),
+    ("git push -uf origin feature", "flag"),
+    ("git push origin +feature", "force"),
+    ("git push origin :feature", "deletes"),
+    ("git push --delete origin feature", "flag"),
+    ("git push -d origin feature", "flag"),
+    ("git push --tags", "flag"),
+    ("git push --follow-tags origin feature", "flag"),
+    ("git push origin v1.2.0", "tag"),
+    ("git push origin tag v1.2.0", "tag"),
+    ("git push origin refs/tags/v1.2.0", "not a branch"),
+    ("git push origin feature:refs/tags/v9", "not a branch"),
+    ("git push --all", "flag"),
+    ("git push --mirror", "flag"),
+    ("git push --no-verify origin feature", "flag"),
+    ("git push -o ci.skip origin feature", "flag"),
+    ("git push --repo=origin", "flag"),
+    # destinations the hook cannot name
+    ("git push https://github.com/someone/else.git feature", "not a configured remote"),
+    ("git push upstream feature", "not a configured remote"),
+    ("git push origin abc1234:feature", "not a local branch"),
+    ("git push origin nosuch", "not a local branch"),
+    ("git push origin $BRANCH", "not a fixed name"),
+    ("git push origin $(git branch --show-current)", "not a fixed name"),
+    ("git push origin 'feat*'", "not a fixed name"),
+    ("git push origin HEAD~1:feature", "not a fixed name"),
+    ("git push origin feature:", "no destination"),
+    ("git push origin feature:HEAD", "not a branch"),
+    # git options and environment that redirect the push
+    ("git -c push.default=upstream push", "before the subcommand"),
+    ("git --git-dir=/x/.git push origin feature", "before the subcommand"),
+    ("GIT_DIR=/x/.git git push origin feature", "GIT_DIR"),
+    ("export GIT_DIR=/x/.git; git push origin feature", "GIT_"),
+    ("git -C $WHERE push origin feature", "-C path"),
+    ("git -C /not/a/repo push origin feature", "not a git repository"),
+    # wrappers and code runners
+    ("echo feature | xargs git push origin", "through xargs"),
+    ("find . -name x -exec git push origin main \\;", "through find"),
+    ("bash -c 'git push origin main'", "run by bash"),
+    ("sh -c \"git push\"", "run by sh"),
+    ("eval 'git push origin main'", "run by eval"),
+    ("python3 -c \"import os; os.system('git push origin main')\"", "run by python3"),
+    ("ssh host 'cd repo && git push'", "run by ssh"),
+    ("timeout 30 git push origin main", "through timeout"),
+    ("git $SUB origin main # push", "not a fixed word"),
+    ("git pu'sh' origin main", "pushes to main"),
+    ("git push origin main 2>&1 | tail -1", "pushes to main"),
+    ("git push 'unterminated", "could not parse"),
+    # here-documents and here-strings
+    ("bash <<'EOF'\ngit push origin main\nEOF", "here-document"),
+    ("bash -s <<EOF\ngit push\nEOF", "here-document"),
+    ("python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git','push','origin','main'])\nEOF", "here-document"),
+    ("cat <<EOF\n$(git push origin main)\nEOF", "here-document that the shell expands"),
+    ("bash <<< 'git push origin main'", "run by bash"),
+    ("cat <<EOF | bash\ngit push origin main\nEOF", "here-document"),
+]
+
+
+@pytest.mark.parametrize("command,expected", ASKS)
+def test_risky_push_asks(command: str, expected: str) -> None:
+    reason = decide(command)
+    assert reason is not None, command
+    assert expected in reason, reason
+
+
+# --- pushes whose destination comes from the repository ----------------------------
+
+def test_push_from_main_asks() -> None:
+    on_main = variant(branch_name="main")
+    for command in ("git push", "git push origin", "git push origin HEAD", "git push -u origin HEAD"):
+        assert "pushes to main" in (decide(command, on_main) or ""), command
+
+
+def test_push_from_the_remote_default_branch_asks() -> None:
+    odd_default = variant(branch_name="live", branches={"live"}, defaults={"live"})
+    assert "pushes to live" in (decide("git push", odd_default) or "")
+    assert "pushes to live" in (decide("git push origin live", odd_default) or "")
+
+
+def test_detached_head_asks() -> None:
+    assert "detached" in (decide("git push", variant(branch_name=None)) or "")
+
+
+def test_push_default_upstream_uses_the_upstream_branch() -> None:
+    to_main = variant(settings={"push.default": "upstream", "branch.feature.merge": "refs/heads/main"})
+    assert "pushes to main" in (decide("git push", to_main) or "")
+    to_same = variant(settings={"push.default": "upstream", "branch.feature.merge": "refs/heads/feature"})
+    assert decide("git push", to_same) is None
+    no_upstream = variant(settings={"push.default": "upstream"})
+    assert "no upstream" in (decide("git push", no_upstream) or "")
+
+
+def test_push_default_matching_asks() -> None:
+    assert "matching" in (decide("git push", variant(settings={"push.default": "matching"})) or "")
+
+
+def test_remote_push_mapping_asks() -> None:
+    assert "push mapping" in (decide("git push origin feature", variant(remote_push_mapping=True)) or "")
+
+
+def test_named_branch_that_is_also_a_tag_asks() -> None:
+    both = variant(tags={"feature"})
+    assert "tag" in (decide("git push origin feature", both) or "")
+
+
+# --- earlier parts of the same command ----------------------------------------------
+
+BRANCH_CAN_CHANGE = [
+    "git checkout main && git push",
+    "git switch main; git push origin",
+    "git checkout main && git push origin HEAD",
+    "git branch -m main && git push",
+    "git config push.default upstream && git push",
+    "git remote set-url origin https://x && git push",
+    "./release.sh && git push",
+    "bash tools/sync.sh; git push",
+    "make release && git push",
+    "gh pr checkout 12 && git push",
+    "git lg && git push",
+    "python3 tools/release.py && git push",
+    "python3 -c \"import os; os.system('git checkout main')\" && git push",
+    "python3 - <<'EOF'\nimport os\nos.system('git checkout main')\nEOF\ngit push",
+]
+
+
+@pytest.mark.parametrize("command", BRANCH_CAN_CHANGE)
+def test_implicit_push_after_a_branch_change_asks(command: str) -> None:
+    assert "name the branch" in (decide(command) or ""), command
+
+
+def test_explicit_push_after_a_branch_change_runs() -> None:
+    assert decide("git checkout other && git push -u origin other") is None
+    assert "pushes to main" in (decide("git checkout main && git push origin main") or "")
+
+
+def test_new_branch_must_be_created_in_the_same_command() -> None:
+    assert decide("git branch fix/a && git push origin fix/a") is None
+    assert "not a local branch" in (decide("git push origin fix/a") or "")
+
+
+def test_new_name_after_a_tag_command_asks() -> None:
+    reason = decide("git checkout -b v2 && git tag v2 && git push origin v2")
+    assert "tag" in (reason or "")
+
+
+def test_alias_that_pushes_asks() -> None:
+    aliased = variant(settings={"alias.pub": "push --force origin main"})
+    assert "alias" in (decide("git pub # push it", aliased) or "")
+
+
+def test_cd_decides_the_repository() -> None:
+    assert decide("cd /work/other && git push origin feature") is None
+    assert "not a git repository" in (decide("cd /tmp && git push origin feature") or "")
+    assert "which repository" in (decide("cd $SOMEWHERE && git push origin feature") or "")
+    assert "which repository" in (decide("git push origin feature", cwd=None) or "")
+    assert decide("git -C /work/repo push origin feature", cwd=None) is None
+
+
+def test_variable_with_a_fixed_path_is_followed() -> None:
+    assert decide("W=/work/other; git -C $W push -q -u origin feature", cwd=None) is None
+    assert decide("W=/work/other; cd \"${W}\" && git push origin feature", cwd=None) is None
+    assert "not a git repository" in (decide("W=/tmp; git -C $W push origin feature") or "")
+    # A value the hook cannot read, or a variable set inside a group, is not followed.
+    assert "-C path" in (decide("W=$(pwd); git -C $W push origin feature") or "")
+    assert "-C path" in (decide("W=/work/other; W=$X; git -C $W push origin feature") or "")
+    assert "-C path" in (decide("(W=/work/other); git -C $W push origin feature") or "")
+    # A one-command assignment does not last.
+    assert "-C path" in (decide("W=/work/other true; git -C $W push origin feature") or "")
+
+
+def test_cd_inside_a_group_asks() -> None:
+    reason = decide("(cd /work/other && git status) && git push origin feature")
+    assert "inside a group" in (reason or "")
+
+
+def test_file_descriptor_number_is_not_a_refspec() -> None:
+    assert decide("git push origin feature 2>/dev/null") is None
+    assert decide("git push 2>&1") is None
+    # A separate word before the redirection is still a refspec.
+    assert "not a local branch" in (decide("git push origin 2 >out.txt") or "")
+
+
+# --- the hook as Claude Code runs it ---------------------------------------------------
+
+def run_hook(payload: object) -> str:
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input=payload if isinstance(payload, str) else json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def real_repo(tmp_path: Path) -> Path:
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    git(repo, "commit", "-q", "--allow-empty", "-m", "first")
+    git(repo, "remote", "add", "origin", str(origin))
+    git(repo, "push", "-q", "-u", "origin", "main")
+    git(repo, "remote", "set-head", "origin", "main")
+    git(repo, "tag", "v1.0.0")
+    git(repo, "checkout", "-q", "-b", "feature")
+    return repo
+
+
+def bash(command: str, cwd: Path) -> dict[str, object]:
+    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+
+
+def test_hook_on_a_real_repository(real_repo: Path) -> None:
+    assert run_hook(bash("git push -u origin feature", real_repo)) == ""
+    assert run_hook(bash("git push", real_repo)) == ""
+    for command, expected in [
+        ("git push origin main", "pushes to main"),
+        ("git push origin feature:main", "pushes to main"),
+        ("git push origin v1.0.0", "tag"),
+        ("git push --force origin feature", "flag"),
+        ("git push elsewhere feature", "not a configured remote"),
+    ]:
+        out = json.loads(run_hook(bash(command, real_repo)))["hookSpecificOutput"]
+        assert out["permissionDecision"] == "ask", command
+        assert expected in out["permissionDecisionReason"], out
+
+
+def test_hook_reads_the_branch_from_the_real_repository(real_repo: Path) -> None:
+    git(real_repo, "checkout", "-q", "main")
+    out = json.loads(run_hook(bash("git push", real_repo)))["hookSpecificOutput"]
+    assert "pushes to main" in out["permissionDecisionReason"]
+    git(real_repo, "checkout", "-q", "--detach")
+    out = json.loads(run_hook(bash("git push", real_repo)))["hookSpecificOutput"]
+    assert "detached" in out["permissionDecisionReason"]
+
+
+def test_hook_ignores_other_tools_and_other_commands(real_repo: Path) -> None:
+    assert run_hook({"tool_name": "Edit", "tool_input": {"file_path": "x"}}) == ""
+    assert run_hook(bash("git status", real_repo)) == ""
+    assert run_hook(bash("ls -la", real_repo)) == ""
+
+
+def test_hook_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "could not read" in run_hook("not json: git push")
+    assert run_hook("not json at all") == ""
+
+    def boom(*_: object) -> None:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(gate, "decide", boom)
+    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(bash("git push", Path("/")))))
+    printed: list[str] = []
+    monkeypatch.setattr("builtins.print", lambda text: printed.append(text))
+    assert gate.main() == 0
+    assert "the gate failed" in printed[0]
+
+
+def test_unreadable_repository_fails_closed() -> None:
+    class Broken(FakeRepo):
+        def remotes(self) -> list[str]:
+            raise gate.GateError("git remote failed")
+
+    with pytest.raises(gate.GateError):
+        decide("git push origin feature", Broken)
