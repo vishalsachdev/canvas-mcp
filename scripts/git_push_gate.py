@@ -61,6 +61,7 @@ PREFIX_WORDS = {
     "do", "then", "else", "elif", "if", "while", "until", "!", "{", "}",
     "time", "command", "exec", "nohup", "builtin", "sudo", "env",
 }  # fmt: skip
+PIPES = {"|", "|&"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 DECLARE_WORDS = {"export", "declare", "typeset", "local", "readonly"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
@@ -159,18 +160,11 @@ class Repo:
         return out.split()
 
     def config(self, key: str) -> str | None:
-        code, out = self._git("config", "--get", key)
+        """The setting's value (the last one when it has several), or None."""
+        code, out = self._git("config", "--get-all", key)
         if code not in (0, 1):
             raise GateError(f"git config {key} failed")
-        return out if code == 0 else None
-
-    def config_like(self, pattern: str) -> list[tuple[str, str]]:
-        """Settings whose name matches the pattern, as (name, value)."""
-        code, out = self._git("config", "--get-regexp", pattern)
-        if code not in (0, 1):
-            raise GateError("git config failed")
-        pairs = [line.partition(" ") for line in out.splitlines() if line]
-        return [(key, value) for key, _, value in pairs] if code == 0 else []
+        return out.splitlines()[-1] if code == 0 and out else ("" if code == 0 else None)
 
     def default_branch(self, remote: str) -> str | None:
         """The remote's default branch as this clone recorded it, or None."""
@@ -526,9 +520,6 @@ def _check_push(
     if not repo.is_repo():
         return f"{path} is not a git repository"
     # Settings that make a push send more than the branch it names.
-    for key, value in repo.config_like(r"^remote\..*\.(push|mirror)$"):
-        if key.endswith(".push") or _on(value):
-            return f"{key} changes what a push sends"
     if _on(repo.config("push.followTags")):
         return "push.followTags sends tags with the branch"
     submodules = repo.config("push.recurseSubmodules")
@@ -552,6 +543,10 @@ def _check_push(
         )
     if remote not in repo.remotes():
         return f"{remote} is not a configured remote"
+    if _on(repo.config(f"remote.{remote}.mirror")):
+        return f"remote.{remote}.mirror sends every ref"
+    if repo.config(f"remote.{remote}.push") is not None:
+        return f"remote.{remote}.push changes what a push sends"
     default = repo.default_branch(remote)
     if default is None:
         return (
@@ -598,8 +593,9 @@ def _check_push(
                 dst = name
         if dst.startswith("refs/heads/"):
             dst = dst.removeprefix("refs/heads/")
-        elif dst.startswith("refs/") or dst in ("HEAD", "@"):
-            return f"{dst} is not a branch"
+        elif dst.startswith(("refs/", "heads/", "tags/", "remotes/")) or dst in ("HEAD", "@"):
+            # git resolves `heads/main` to refs/heads/main; only the full spelling is read here.
+            return f"{dst} is not a plain branch name"
         elif repo.has_tag(dst):
             # git matches a short name against the remote's refs, tags included.
             return f"{dst} is also a tag; write refs/heads/{dst}"
@@ -663,9 +659,11 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
     doc_git = any(GIT_WORD.search(body) for body, _ in docs)
     grouped = any("(" in op or ")" in op for op, _ in segments)
     state = _State(cwd)
-    for op, words in segments:
+    for index, (op, words) in enumerate(segments):
         if op not in ("&&", "|", "|&"):
             state.next_chain()
+        following = segments[index + 1][0] if index + 1 < len(segments) else ""
+        piped = op in PIPES or following in PIPES
         direct: list[str] = []
         k = 0
         while k < len(words):
@@ -693,7 +691,9 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
                 path = os.path.expanduser(target[0])
                 if not os.path.isabs(path):
                     path = os.path.normpath(os.path.join(state.here, path)) if state.here else None
-            state.change_dir(path, unconditional=op in ("", ";") and not direct and k == 0)
+            # A cd that is part of a pipeline runs in its own process (in zsh
+            # the last part does not), so the directory after it is unknown.
+            state.change_dir(None if piped else path, unconditional=op in ("", ";") and k == 0)
             continue
         if name in ("pushd", "popd"):
             state.change_dir(None, unconditional=False)

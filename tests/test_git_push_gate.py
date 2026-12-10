@@ -34,7 +34,6 @@ class FakeRepo:
     settings: dict[str, str] = {}
     defaults: dict[str, str] = {"origin": "main"}
     known_paths = {REPO, "/work/other"}
-    matching_settings: list[tuple[str, str]] = []
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -56,9 +55,6 @@ class FakeRepo:
 
     def config(self, key: str) -> str | None:
         return self.settings.get(key)
-
-    def config_like(self, pattern: str) -> list[tuple[str, str]]:
-        return list(self.matching_settings)
 
     def default_branch(self, remote: str) -> str | None:
         return self.defaults.get(remote)
@@ -156,7 +152,7 @@ ASKS = [
     ("git push origin v1.2.0", "tag"),
     ("git push origin tag v1.2.0", "tag"),
     ("git push origin refs/tags/v1.2.0", "not a branch"),
-    ("git push origin feature:refs/tags/v9", "not a branch"),
+    ("git push origin feature:refs/tags/v9", "not a plain branch name"),
     ("git push --all", "flag"),
     ("git push --mirror", "flag"),
     ("git push --no-verify origin feature", "flag"),
@@ -172,7 +168,10 @@ ASKS = [
     ("git push origin 'feat*'", "not a fixed name"),
     ("git push origin HEAD~1:feature", "not a fixed name"),
     ("git push origin feature:", "no destination"),
-    ("git push origin feature:HEAD", "not a branch"),
+    ("git push origin feature:HEAD", "not a plain branch name"),
+    ("git push origin feature:heads/main", "not a plain branch name"),
+    ("git push origin feature:tags/v9", "not a plain branch name"),
+    ("git push origin heads/main", "not a local branch"),
     # git options and environment that redirect the push
     ("git -c push.default=upstream push", "before the subcommand"),
     ("git --git-dir=/x/.git push origin feature", "before the subcommand"),
@@ -242,11 +241,17 @@ def test_push_default_matching_asks() -> None:
 
 
 def test_settings_that_widen_a_push_ask() -> None:
-    mapping = variant(matching_settings=[("remote.origin.push", "refs/heads/*:refs/heads/*")])
+    mapping = variant(settings={"remote.origin.push": "refs/heads/*:refs/heads/*"})
     assert "remote.origin.push" in (decide("git push origin feature", mapping) or "")
-    mirror = variant(matching_settings=[("remote.origin.mirror", "true")])
+    mirror = variant(settings={"remote.origin.mirror": "true"})
     assert "remote.origin.mirror" in (decide("git push origin feature", mirror) or "")
-    assert decide("git push origin feature", variant(matching_settings=[("remote.origin.mirror", "false")])) is None
+    assert decide("git push origin feature", variant(settings={"remote.origin.mirror": "false"})) is None
+    # A setting on another remote does not touch this push.
+    other = variant(
+        remote_names=["origin", "backup"],
+        settings={"remote.backup.push": "refs/heads/*:refs/heads/*", "remote.backup.mirror": "true"},
+    )
+    assert decide("git push origin feature", other) is None
     tags = variant(settings={"push.followTags": "true"})
     assert "followTags" in (decide("git push origin feature", tags) or "")
     assert decide("git push origin feature", variant(settings={"push.followTags": "false"})) is None
@@ -381,6 +386,13 @@ def test_cd_that_may_not_run_asks(tmp_path: Path) -> None:
         "cd /work/other && git status; git push origin feature",
     ):
         assert "which repository" in (decide(command, there) or ""), command
+    # A cd inside a pipeline does not move the commands after it.
+    for command in (
+        f"cd {tmp_path} | git push origin feature",
+        f"echo x | cd {tmp_path}; git push origin feature",
+        f"cd {tmp_path} | cat && git push origin feature",
+    ):
+        assert "which repository" in (decide(command, there) or ""), command
     # A full -C path does not depend on the cd.
     assert decide("cd /work/missing; git -C /work/repo push origin feature") is None
 
@@ -499,9 +511,19 @@ def test_settings_and_default_branch_on_a_real_repository(real_repo: Path) -> No
     assert "remote.origin.mirror" in out["permissionDecisionReason"]
     git(real_repo, "config", "--unset", "remote.origin.mirror")
     assert run_hook(bash("git push origin feature", real_repo)) == ""
+    git(real_repo, "config", "--add", "remote.origin.push", "refs/heads/a:refs/heads/a")
+    git(real_repo, "config", "--add", "remote.origin.push", "refs/heads/b:refs/heads/b")
+    out = json.loads(run_hook(bash("git push origin feature", real_repo)))["hookSpecificOutput"]
+    assert "remote.origin.push" in out["permissionDecisionReason"]
+    git(real_repo, "config", "--unset-all", "remote.origin.push")
     git(real_repo, "remote", "set-head", "origin", "--delete")
     out = json.loads(run_hook(bash("git push origin feature", real_repo)))["hookSpecificOutput"]
     assert "default branch of origin" in out["permissionDecisionReason"]
+
+
+def test_abbreviated_destination_on_a_real_repository(real_repo: Path) -> None:
+    out = json.loads(run_hook(bash("git push origin feature:heads/main", real_repo)))["hookSpecificOutput"]
+    assert "not a plain branch name" in out["permissionDecisionReason"]
 
 
 def test_hook_ignores_other_tools_and_other_commands(real_repo: Path) -> None:
