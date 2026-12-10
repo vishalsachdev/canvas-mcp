@@ -25,7 +25,9 @@ Limits. The hook sees only the command text and the repository as it is before
 the command runs. It guards against a mistaken push, not against a command
 written to deceive it. It does not see a push made from inside a script file, a
 Makefile target or a program. A subcommand held in a variable (`git $X origin main`)
-asks only when the command text also contains "push" somewhere.
+asks only when the command text also contains "push" somewhere. A git alias
+is followed one level; an alias that runs a shell command asks if it holds
+the word "push". A short destination is checked against local tags only.
 
 The shell parsing (`_closing`, `_flatten`, `_segments`) is the tested parser of
 `gh_write_gate.py` in vishalsachdev/canvas-mcp, plus the file-descriptor fix in
@@ -95,6 +97,7 @@ MOVING_GIT = {
     "filter-branch", "replace", "sparse-checkout", "lfs", "mergetool", "bundle",
     "svn",
 }  # fmt: skip
+CONFIG_READ_FLAGS = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--get-urlmatch"}
 BRANCH_EDIT_FLAGS = {
     "-d", "-D", "-m", "-M", "-c", "-C", "-f", "-u", "--delete", "--move", "--copy",
     "--force", "--set-upstream-to", "--unset-upstream", "--edit-description",
@@ -414,7 +417,23 @@ class _State:
         self.created: set[str] = set()  # branches made earlier in the command
         self.tagged = False
         self.git_env = False
+        self.settings_changed: str | None = None  # an earlier command changed git settings
+        self.chain = 0  # counts runs of commands joined by `&&` or a pipe
+        self.here_chain: int | None = None  # the cd is only sure inside this chain
         self.vars: dict[str, str] = {}  # shell variables set to a fixed value
+
+    def change_dir(self, path: str | None, unconditional: bool) -> None:
+        """Record a cd. It is sure everywhere only if it always runs and the target exists."""
+        self.cd_seen = True
+        self.here = path
+        sure = path is not None and unconditional and os.path.isdir(path)
+        self.here_chain = None if sure or path is None else self.chain
+
+    def next_chain(self) -> None:
+        """A `;`, `||`, `&` or newline: a cd that was only sure in its chain is now in doubt."""
+        self.chain += 1
+        if self.here_chain is not None:
+            self.here, self.here_chain = None, None
 
     def expand(self, word: str) -> str:
         """Fill in `$NAME` and `${NAME}` for variables set earlier to a fixed value."""
@@ -457,6 +476,23 @@ def _current_branch(repo: Repo, state: _State, grouped: bool) -> tuple[str | Non
     return branch, None
 
 
+def _repo_path(state: _State, dirs: list[str], grouped: bool) -> tuple[str | None, str | None]:
+    """The directory a git command runs in, or a reason it cannot be known."""
+    path = state.here
+    for d in dirs:
+        d = state.expand(d)
+        if _dynamic(d):
+            return None, "the -C path is not a fixed path"
+        d = os.path.expanduser(d)
+        path = d if os.path.isabs(d) else (os.path.join(path, d) if path else None)
+    if path is None:
+        return None, "cannot tell which repository the push runs in (a cd that may not run?)"
+    first = os.path.expanduser(state.expand(dirs[0])) if dirs else ""
+    if grouped and state.cd_seen and not os.path.isabs(first):
+        return None, "the push runs after a cd inside a group; use git -C with a full path"
+    return path, None
+
+
 def _check_push(
     direct: list[str],
     dirs: list[str],
@@ -475,18 +511,12 @@ def _check_push(
     inherited = _inherited_git_env()
     if inherited:
         return f"{inherited} is set in the session"
-    path = state.here
-    for d in dirs:
-        d = state.expand(d)
-        if _dynamic(d):
-            return "the -C path is not a fixed path"
-        d = os.path.expanduser(d)
-        path = d if os.path.isabs(d) else (os.path.join(path, d) if path else None)
-    if path is None:
-        return "cannot tell which repository the push runs in"
-    first = os.path.expanduser(state.expand(dirs[0])) if dirs else ""
-    if grouped and state.cd_seen and not os.path.isabs(first):
-        return "the push runs after a cd inside a group; use git -C with a full path"
+    if state.settings_changed:
+        return f"{state.settings_changed} can change git settings before the push"
+    path, reason = _repo_path(state, dirs, grouped)
+    if reason:
+        return reason
+    assert path is not None
     positional, reason = _push_flags(args)
     if reason:
         return reason
@@ -502,6 +532,8 @@ def _check_push(
     if _on(repo.config("push.followTags")):
         return "push.followTags sends tags with the branch"
     submodules = repo.config("push.recurseSubmodules")
+    if submodules is None and _on(repo.config("submodule.recurse")):
+        return "submodule.recurse also pushes submodules"
     if submodules and submodules.lower() not in ("no", "false", "off", "check"):
         return "push.recurseSubmodules also pushes submodules"
     remote = positional[0] if positional else None
@@ -568,6 +600,9 @@ def _check_push(
             dst = dst.removeprefix("refs/heads/")
         elif dst.startswith("refs/") or dst in ("HEAD", "@"):
             return f"{dst} is not a branch"
+        elif repo.has_tag(dst):
+            # git matches a short name against the remote's refs, tags included.
+            return f"{dst} is also a tag; write refs/heads/{dst}"
         targets.append(dst)
     for target in targets:
         if _is_protected(target, default):
@@ -575,46 +610,48 @@ def _check_push(
     return None
 
 
-def _note_git(sub: str, args: list[str], state: _State, repo_path: str, open_repo: type[Repo]) -> str | None:
-    """Record what a git command other than push does. May return a reason to ask."""
+def _note_git(sub: str, args: list[str], state: _State) -> None:
+    """Record what a git command other than push does."""
     flags = [a for a in args if a.startswith("-")]
     words = [a for a in args if not a.startswith("-")]
     if sub == "tag":
         state.tagged = True
-        return None
+        return
     # `git rebase <upstream> <branch>` and `git stash branch <name>` check out a branch.
     checks_out = (sub == "rebase" and len(words) >= 2) or (sub == "stash" and words[:1] == ["branch"])
     if sub in SAFE_GIT and not checks_out:
-        return None
+        return
     if sub == "branch":
         if not words:
-            return None  # a listing
+            return  # a listing
         if not BRANCH_EDIT_FLAGS & set(flags):
             state.created.add(words[0])
-            return None
+            return
     elif sub in ("checkout", "switch"):
         for flag in ("-b", "-B", "-c", "-C", "--create", "--force-create"):
             if flag in args and args.index(flag) + 1 < len(args):
                 state.created.add(args[args.index(flag) + 1])
     elif sub == "remote" and (not words or words[0] in ("show", "get-url")):
-        return None
-    elif sub not in MOVING_GIT and sub not in SAFE_GIT:
-        alias = open_repo(repo_path).config(f"alias.{sub}")
-        if alias and "push" in alias:
-            return f"git {sub} is an alias that pushes"
+        return
+    elif sub == "config" and CONFIG_READ_FLAGS & set(flags):
+        return
+    if sub in ("config", "remote", "submodule") or sub not in MOVING_GIT | SAFE_GIT:
+        state.settings_changed = state.settings_changed or f"git {sub}"
     state.moved = state.moved or f"git {sub}"
-    return None
 
 
 def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str | None:
     """Return a reason to ask, or None when the command holds no risky push."""
-    if not _mentions_push(command):
+    if not GIT_WORD.search(command):
         return None
+    # An alias can push without the word "push" in the command, so every
+    # command that names git is read; most reasons below still need the word.
+    has_push = _mentions_push(command)
     try:
         flat, inner, docs = _flatten(command)
         segments = _segments(flat)
     except ValueError as exc:
-        return f"could not parse a command that mentions git push ({exc})"
+        return f"could not parse a command that mentions git push ({exc})" if has_push else None
     if any(_mentions_push(x) for x in inner):
         return "a push inside a command substitution"
     # A here-document is input for a command, not shell text, unless the shell
@@ -626,7 +663,9 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
     doc_git = any(GIT_WORD.search(body) for body, _ in docs)
     grouped = any("(" in op or ")" in op for op, _ in segments)
     state = _State(cwd)
-    for _op, words in segments:
+    for op, words in segments:
+        if op not in ("&&", "|", "|&"):
+            state.next_chain()
         direct: list[str] = []
         k = 0
         while k < len(words):
@@ -648,38 +687,48 @@ def decide(command: str, cwd: str | None, open_repo: type[Repo] = Repo) -> str |
             continue
         name = os.path.basename(rest[0])
         if name == "cd":
-            state.cd_seen = True
             target = [state.expand(w) for w in rest[1:] if not w.startswith("-") or w == "-"]
+            path: str | None = None
             if len(target) == 1 and target[0] != "-" and not _dynamic(target[0]):
                 path = os.path.expanduser(target[0])
-                state.here = (
-                    path
-                    if os.path.isabs(path)
-                    else (os.path.normpath(os.path.join(state.here, path)) if state.here else None)
-                )
-            else:
-                state.here = None
+                if not os.path.isabs(path):
+                    path = os.path.normpath(os.path.join(state.here, path)) if state.here else None
+            state.change_dir(path, unconditional=op in ("", ";") and not direct and k == 0)
             continue
         if name in ("pushd", "popd"):
-            state.cd_seen, state.here = True, None
+            state.change_dir(None, unconditional=False)
             continue
         if _is_git(rest[0]):
             dirs, sub, args, problem = _git_command(rest[1:])
             if sub is not None and _dynamic(sub):
-                return "the git subcommand is not a fixed word"
+                if has_push:
+                    return "the git subcommand is not a fixed word"
+                sub = None
             if problem or sub is None:
                 if any("push" in w for w in rest[1:]):
                     return problem or "git push without a readable subcommand"
                 state.moved = state.moved or "a git command the gate cannot read"
+                state.settings_changed = state.settings_changed or "a git command the gate cannot read"
                 continue
+            if sub not in SAFE_GIT | MOVING_GIT:
+                # Not a built-in the gate knows: it can be an alias for push.
+                where, _ = _repo_path(state, dirs, grouped)
+                alias = open_repo(where or os.path.expanduser("~")).config(f"alias.{sub}")
+                if alias and alias.startswith("!"):
+                    if "push" in alias:
+                        return f"git {sub} is an alias that runs a push"
+                elif alias:
+                    try:
+                        expansion = shlex.split(alias)
+                    except ValueError:
+                        return f"git {sub} is an alias the gate cannot read"
+                    sub, args = expansion[0], expansion[1:] + args
             if sub == "push":
                 reason = _check_push(direct, dirs, args, state, grouped, open_repo)
+                if reason:
+                    return reason
             else:
-                reason = _note_git(
-                    sub, args, state, state.here or os.path.expanduser("~"), open_repo
-                )
-            if reason:
-                return reason
+                _note_git(sub, args, state)
             continue
         for n, word in enumerate(rest[1:], start=1):
             if _is_git(word) and any("push" in w for w in rest[n + 1 :]):

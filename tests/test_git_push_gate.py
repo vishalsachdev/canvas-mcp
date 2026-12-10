@@ -293,13 +293,10 @@ BRANCH_CAN_CHANGE = [
     "git switch main; git push origin",
     "git checkout main && git push origin HEAD",
     "git branch -m main && git push",
-    "git config push.default upstream && git push",
-    "git remote set-url origin https://x && git push",
     "./release.sh && git push",
     "bash tools/sync.sh; git push",
     "make release && git push",
     "gh pr checkout 12 && git push",
-    "git lg && git push",
     "git rebase other main && git push",
     "git rebase --onto other feature main; git push",
     "git stash branch main && git push",
@@ -329,9 +326,63 @@ def test_new_name_after_a_tag_command_asks() -> None:
     assert "tag" in (reason or "")
 
 
-def test_alias_that_pushes_asks() -> None:
-    aliased = variant(settings={"alias.pub": "push --force origin main"})
-    assert "alias" in (decide("git pub # push it", aliased) or "")
+def test_alias_is_followed_even_without_the_word_push() -> None:
+    aliased = variant(settings={"alias.p": "push", "alias.pm": "push origin main", "alias.up": "!git push origin main"})
+    assert "pushes to main" in (decide("git p origin main", aliased) or "")
+    assert "pushes to main" in (decide("git pm", aliased) or "")
+    assert "flag" in (decide("git p --force origin feature", aliased) or "")
+    assert "alias that runs a push" in (decide("git up", aliased) or "")
+    assert decide("git p origin feature", aliased) is None
+    assert decide("git -C /work/other p -u origin feature", aliased, cwd=None) is None
+    # Without an alias an unknown subcommand is not a push.
+    assert decide("git p origin main") is None
+
+
+def test_settings_changed_earlier_in_the_command_ask() -> None:
+    for command in (
+        "git config push.followTags true && git push origin feature",
+        "git remote set-url origin https://example.invalid/x.git; git push origin feature",
+        "git remote add fork https://example.invalid/x.git && git push fork feature",
+        "git -c x=y status; git push origin feature",
+        "git config push.default upstream && git push",
+        "git remote set-url origin https://x && git push",
+        "git lg && git push",
+    ):
+        assert "can change git settings" in (decide(command) or ""), command
+    assert decide("git config --get remote.origin.url && git push origin feature") is None
+    assert decide("git remote -v; git push origin feature") is None
+
+
+def test_destination_that_is_also_a_tag_asks() -> None:
+    assert "also a tag" in (decide("git push origin feature:v1.2.0") or "")
+    assert "also a tag" in (decide("git push origin HEAD:v1.2.0") or "")
+    assert decide("git push origin HEAD:refs/heads/v1.2.0") is None
+
+
+def test_submodule_recurse_fallback_asks() -> None:
+    recurse = variant(settings={"submodule.recurse": "true"})
+    assert "submodule.recurse" in (decide("git push origin feature", recurse) or "")
+    off = variant(settings={"submodule.recurse": "true", "push.recurseSubmodules": "no"})
+    assert decide("git push origin feature", off) is None
+
+
+def test_cd_that_may_not_run_asks(tmp_path: Path) -> None:
+    there = variant(known_paths={REPO, str(tmp_path)})
+    # The push runs only if the cd did: same `&&` chain.
+    assert decide(f"cd {tmp_path} && git push origin feature", there) is None
+    assert decide("cd /work/other && git status && git push origin feature") is None
+    # An unconditional cd into a directory that exists.
+    assert decide(f"cd {tmp_path}; git push origin feature", there) is None
+    # The cd can be skipped or fail while the push still runs.
+    for command in (
+        f"test -d x && cd {tmp_path}; git push origin feature",
+        f"false || cd {tmp_path}; git push origin feature",
+        "cd /work/missing; git push origin feature",
+        "cd /work/other && git status; git push origin feature",
+    ):
+        assert "which repository" in (decide(command, there) or ""), command
+    # A full -C path does not depend on the cd.
+    assert decide("cd /work/missing; git -C /work/repo push origin feature") is None
 
 
 def test_cd_decides_the_repository() -> None:
