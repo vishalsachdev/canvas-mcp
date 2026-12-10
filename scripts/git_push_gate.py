@@ -8,7 +8,8 @@ for a pull request included.
 The hook lets one kind of push through without a prompt: a plain push of a local
 branch to a branch of a configured remote, when that branch is not a protected
 one (`main`, the remote's default branch, `staging` and the other names in
-`PROTECTED`). Everything else asks, so it fails closed: a force push, a tag, a
+`PROTECTED`), and no git setting widens the push (`push.followTags`,
+`remote.<name>.mirror`, `remote.<name>.push`). Everything else asks, so it fails closed: a force push, a tag, a
 delete, `--all`, an unknown flag, a URL instead of a remote, a destination it
 cannot work out, a command it cannot parse, or a crash in the hook itself.
 
@@ -118,8 +119,7 @@ class Repo:
         self.path = path
 
     def _git(self, *args: str) -> tuple[int, str]:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env["GIT_OPTIONAL_LOCKS"] = "0"
+        env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")  # the push sees the same settings
         try:
             done = subprocess.run(
                 ["git", "-C", self.path, *args],
@@ -137,8 +137,11 @@ class Repo:
         return self._git("rev-parse", "--git-dir")[0] == 0
 
     def branch(self) -> str | None:
-        code, out = self._git("symbolic-ref", "-q", "--short", "HEAD")
-        return out if code == 0 and out else None
+        # The full name: --short prints `heads/main` when a tag is also called main.
+        code, out = self._git("symbolic-ref", "-q", "HEAD")
+        if code != 0 or not out.startswith("refs/heads/"):
+            return None
+        return out.removeprefix("refs/heads/")
 
     def has_branch(self, name: str) -> bool:
         return self._git("show-ref", "--verify", "--quiet", f"refs/heads/{name}")[0] == 0
@@ -158,19 +161,19 @@ class Repo:
             raise GateError(f"git config {key} failed")
         return out if code == 0 else None
 
-    def has_config_like(self, pattern: str) -> bool:
+    def config_like(self, pattern: str) -> list[tuple[str, str]]:
+        """Settings whose name matches the pattern, as (name, value)."""
         code, out = self._git("config", "--get-regexp", pattern)
         if code not in (0, 1):
             raise GateError("git config failed")
-        return code == 0 and bool(out)
+        pairs = [line.partition(" ") for line in out.splitlines() if line]
+        return [(key, value) for key, _, value in pairs] if code == 0 else []
 
-    def default_branches(self) -> set[str]:
-        names: set[str] = set()
-        for remote in self.remotes():
-            code, out = self._git("symbolic-ref", "-q", "--short", f"refs/remotes/{remote}/HEAD")
-            if code == 0 and out.startswith(remote + "/"):
-                names.add(out[len(remote) + 1 :])
-        return names
+    def default_branch(self, remote: str) -> str | None:
+        """The remote's default branch as this clone recorded it, or None."""
+        prefix = f"refs/remotes/{remote}/"
+        code, out = self._git("symbolic-ref", "-q", f"{prefix}HEAD")
+        return out.removeprefix(prefix) if code == 0 and out.startswith(prefix) else None
 
 
 def _closing(text: str, start: int) -> int:
@@ -375,8 +378,27 @@ def _inline_only(args: list[str]) -> bool:
     return not files or files[0] == "-" or args[0] == "-"
 
 
-def _is_protected(name: str, defaults: set[str]) -> bool:
-    return name in defaults or any(fnmatch.fnmatchcase(name, p) for p in PROTECTED)
+def _is_protected(name: str, default: str) -> bool:
+    return name == default or any(fnmatch.fnmatchcase(name, p) for p in PROTECTED)
+
+
+def _on(value: str | None) -> bool:
+    """True when a git boolean setting is present and not switched off."""
+    return value is not None and value.lower() not in ("false", "no", "off", "0")
+
+
+# Inherited environment names that point git at another repository or config.
+RISKY_GIT_ENV = {
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY", "GIT_SSH_COMMAND", "GIT_SSH", "GIT_EXEC_PATH",
+}  # fmt: skip
+
+
+def _inherited_git_env() -> str | None:
+    for name in sorted(os.environ):
+        if name in RISKY_GIT_ENV or name.startswith("GIT_CONFIG"):
+            return name
+    return None
 
 
 SHELL_VAR = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
@@ -450,6 +472,9 @@ def _check_push(
             return f"{name} is set for the push"
     if state.git_env:
         return "a GIT_ variable is set in the command"
+    inherited = _inherited_git_env()
+    if inherited:
+        return f"{inherited} is set in the session"
     path = state.here
     for d in dirs:
         d = state.expand(d)
@@ -470,19 +495,39 @@ def _check_push(
     repo = open_repo(path)
     if not repo.is_repo():
         return f"{path} is not a git repository"
-    if repo.has_config_like(r"^remote\..*\.push$"):
-        return "a remote has its own push mapping (remote.<name>.push)"
-    remotes = repo.remotes()
+    # Settings that make a push send more than the branch it names.
+    for key, value in repo.config_like(r"^remote\..*\.(push|mirror)$"):
+        if key.endswith(".push") or _on(value):
+            return f"{key} changes what a push sends"
+    if _on(repo.config("push.followTags")):
+        return "push.followTags sends tags with the branch"
+    submodules = repo.config("push.recurseSubmodules")
+    if submodules and submodules.lower() not in ("no", "false", "off", "check"):
+        return "push.recurseSubmodules also pushes submodules"
     remote = positional[0] if positional else None
-    if remote is not None and remote not in remotes:
-        return f"{remote} is not a configured remote"
-    defaults = repo.default_branches()
     specs = positional[1:]
-    targets: list[str] = []
-    if not specs:
+    branch: str | None = None
+    if remote is None or not specs or any(spec in ("HEAD", "@") for spec in specs):
         branch, reason = _current_branch(repo, state, grouped)
         if reason:
             return reason
+    if remote is None:
+        remote = (
+            repo.config(f"branch.{branch}.pushRemote")
+            or repo.config("remote.pushDefault")
+            or repo.config(f"branch.{branch}.remote")
+            or "origin"
+        )
+    if remote not in repo.remotes():
+        return f"{remote} is not a configured remote"
+    default = repo.default_branch(remote)
+    if default is None:
+        return (
+            f"the default branch of {remote} is not recorded in this clone "
+            f"(fix: git remote set-head {remote} --auto)"
+        )
+    targets: list[str] = []
+    if not specs:
         assert branch is not None
         mode = repo.config("push.default") or "simple"
         if mode in ("simple", "current"):
@@ -506,9 +551,6 @@ def _check_push(
             return f"{spec} has no destination"
         if src in ("HEAD", "@"):
             if not colon:
-                branch, reason = _current_branch(repo, state, grouped)
-                if reason:
-                    return reason
                 assert branch is not None
                 dst = branch
         else:
@@ -528,7 +570,7 @@ def _check_push(
             return f"{dst} is not a branch"
         targets.append(dst)
     for target in targets:
-        if _is_protected(target, defaults):
+        if _is_protected(target, default):
             return f"pushes to {target}"
     return None
 
@@ -540,7 +582,9 @@ def _note_git(sub: str, args: list[str], state: _State, repo_path: str, open_rep
     if sub == "tag":
         state.tagged = True
         return None
-    if sub in SAFE_GIT:
+    # `git rebase <upstream> <branch>` and `git stash branch <name>` check out a branch.
+    checks_out = (sub == "rebase" and len(words) >= 2) or (sub == "stash" and words[:1] == ["branch"])
+    if sub in SAFE_GIT and not checks_out:
         return None
     if sub == "branch":
         if not words:
@@ -554,7 +598,7 @@ def _note_git(sub: str, args: list[str], state: _State, repo_path: str, open_rep
                 state.created.add(args[args.index(flag) + 1])
     elif sub == "remote" and (not words or words[0] in ("show", "get-url")):
         return None
-    elif sub not in MOVING_GIT:
+    elif sub not in MOVING_GIT and sub not in SAFE_GIT:
         alias = open_repo(repo_path).config(f"alias.{sub}")
         if alias and "push" in alias:
             return f"git {sub} is an alias that pushes"

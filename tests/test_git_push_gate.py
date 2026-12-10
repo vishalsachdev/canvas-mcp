@@ -32,9 +32,9 @@ class FakeRepo:
     tags = {"v1.2.0"}
     remote_names = ["origin"]
     settings: dict[str, str] = {}
-    defaults = {"main"}
+    defaults: dict[str, str] = {"origin": "main"}
     known_paths = {REPO, "/work/other"}
-    remote_push_mapping = False
+    matching_settings: list[tuple[str, str]] = []
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -57,11 +57,11 @@ class FakeRepo:
     def config(self, key: str) -> str | None:
         return self.settings.get(key)
 
-    def has_config_like(self, pattern: str) -> bool:
-        return self.remote_push_mapping
+    def config_like(self, pattern: str) -> list[tuple[str, str]]:
+        return list(self.matching_settings)
 
-    def default_branches(self) -> set[str]:
-        return set(self.defaults)
+    def default_branch(self, remote: str) -> str | None:
+        return self.defaults.get(remote)
 
 
 def variant(**changes: object) -> type[FakeRepo]:
@@ -96,6 +96,8 @@ ALLOWED = [
     "pytest -q && git push origin feature",
     "git pull --rebase -q && git push",
     "git merge other && git push",
+    "git rebase origin/main && git push",
+    "git stash && git pull -q --rebase && git stash pop && git push",
     "python3 -c 'print(1)' && git push",
     "python3 - <<'EOF'\nopen('notes.md','a').write(\"it's (done\\n\")\nEOF\ngit add -A && git commit -q -m notes && git push",
     "cat > notes.md <<'EOF'\nRun git push after the review. Don't skip (it).\nEOF\ngit push origin feature",
@@ -217,7 +219,7 @@ def test_push_from_main_asks() -> None:
 
 
 def test_push_from_the_remote_default_branch_asks() -> None:
-    odd_default = variant(branch_name="live", branches={"live"}, defaults={"live"})
+    odd_default = variant(branch_name="live", branches={"live"}, defaults={"origin": "live"})
     assert "pushes to live" in (decide("git push", odd_default) or "")
     assert "pushes to live" in (decide("git push origin live", odd_default) or "")
 
@@ -239,8 +241,44 @@ def test_push_default_matching_asks() -> None:
     assert "matching" in (decide("git push", variant(settings={"push.default": "matching"})) or "")
 
 
-def test_remote_push_mapping_asks() -> None:
-    assert "push mapping" in (decide("git push origin feature", variant(remote_push_mapping=True)) or "")
+def test_settings_that_widen_a_push_ask() -> None:
+    mapping = variant(matching_settings=[("remote.origin.push", "refs/heads/*:refs/heads/*")])
+    assert "remote.origin.push" in (decide("git push origin feature", mapping) or "")
+    mirror = variant(matching_settings=[("remote.origin.mirror", "true")])
+    assert "remote.origin.mirror" in (decide("git push origin feature", mirror) or "")
+    assert decide("git push origin feature", variant(matching_settings=[("remote.origin.mirror", "false")])) is None
+    tags = variant(settings={"push.followTags": "true"})
+    assert "followTags" in (decide("git push origin feature", tags) or "")
+    assert decide("git push origin feature", variant(settings={"push.followTags": "false"})) is None
+    submodules = variant(settings={"push.recurseSubmodules": "on-demand"})
+    assert "recurseSubmodules" in (decide("git push origin feature", submodules) or "")
+
+
+def test_unknown_default_branch_asks() -> None:
+    second = variant(remote_names=["origin", "fork"])
+    assert "default branch of fork" in (decide("git push fork feature", second) or "")
+    assert decide("git push origin feature", second) is None
+
+
+def test_omitted_remote_is_resolved_like_git_does() -> None:
+    url = variant(settings={"branch.feature.pushRemote": "https://example.invalid/x.git"})
+    assert "not a configured remote" in (decide("git push", url) or "")
+    fallback = variant(settings={"remote.pushDefault": "elsewhere"})
+    assert "elsewhere is not a configured remote" in (decide("git push", fallback) or "")
+    fork = variant(
+        remote_names=["origin", "fork"],
+        defaults={"origin": "main", "fork": "feature"},
+        settings={"branch.feature.remote": "fork"},
+    )
+    assert "pushes to feature" in (decide("git push", fork) or "")
+
+
+def test_inherited_git_environment_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_DIR", "/elsewhere/.git")
+    assert "GIT_DIR is set in the session" in (decide("git push origin feature") or "")
+    monkeypatch.delenv("GIT_DIR")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    assert "GIT_CONFIG_COUNT" in (decide("git push origin feature") or "")
 
 
 def test_named_branch_that_is_also_a_tag_asks() -> None:
@@ -262,6 +300,9 @@ BRANCH_CAN_CHANGE = [
     "make release && git push",
     "gh pr checkout 12 && git push",
     "git lg && git push",
+    "git rebase other main && git push",
+    "git rebase --onto other feature main; git push",
+    "git stash branch main && git push",
     "python3 tools/release.py && git push",
     "python3 -c \"import os; os.system('git checkout main')\" && git push",
     "python3 - <<'EOF'\nimport os\nos.system('git checkout main')\nEOF\ngit push",
@@ -387,6 +428,29 @@ def test_hook_reads_the_branch_from_the_real_repository(real_repo: Path) -> None
     git(real_repo, "checkout", "-q", "--detach")
     out = json.loads(run_hook(bash("git push", real_repo)))["hookSpecificOutput"]
     assert "detached" in out["permissionDecisionReason"]
+
+
+def test_branch_and_tag_with_one_name_on_a_real_repository(real_repo: Path) -> None:
+    git(real_repo, "checkout", "-q", "main")
+    git(real_repo, "tag", "main")
+    git(real_repo, "config", "push.default", "current")
+    out = json.loads(run_hook(bash("git push", real_repo)))["hookSpecificOutput"]
+    assert "pushes to main" in out["permissionDecisionReason"]
+
+
+def test_settings_and_default_branch_on_a_real_repository(real_repo: Path) -> None:
+    git(real_repo, "config", "push.followTags", "true")
+    out = json.loads(run_hook(bash("git push origin feature", real_repo)))["hookSpecificOutput"]
+    assert "followTags" in out["permissionDecisionReason"]
+    git(real_repo, "config", "--unset", "push.followTags")
+    git(real_repo, "config", "remote.origin.mirror", "true")
+    out = json.loads(run_hook(bash("git push origin feature", real_repo)))["hookSpecificOutput"]
+    assert "remote.origin.mirror" in out["permissionDecisionReason"]
+    git(real_repo, "config", "--unset", "remote.origin.mirror")
+    assert run_hook(bash("git push origin feature", real_repo)) == ""
+    git(real_repo, "remote", "set-head", "origin", "--delete")
+    out = json.loads(run_hook(bash("git push origin feature", real_repo)))["hookSpecificOutput"]
+    assert "default branch of origin" in out["permissionDecisionReason"]
 
 
 def test_hook_ignores_other_tools_and_other_commands(real_repo: Path) -> None:
