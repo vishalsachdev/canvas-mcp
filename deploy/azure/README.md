@@ -1,7 +1,7 @@
 # Canvas MCP — Hosted HTTP Deployment Specification
 
 > **Live Canvas access: check authorization first.** Canvas MCP is an independent open-source project, not an Instructure product.
-> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without a partnership subscription or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
+> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without an active Integration Tier Partnership subscription on an Instructure Order Form, or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
 > If you run your own installation, confirm that Instructure and your institution authorize your use before connecting. The maintainers cannot obtain approval for you.
 > A token, local installation, read-only mode or the MIT license does not establish that authorization.
 > For offline evaluation, use mock responses and synthetic data. [Access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
