@@ -49,7 +49,8 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 - Triage briefs stay local under gitignored `internal/issue-triage/`. The routine reads its cutoff from tracked `internal/triage-cutoff.txt` (one UTC timestamp) and rewrites that file when a run finishes. Do not commit briefs. A local brief still names the person and the technical issue only: no affiliation, evaluation status, timeline, or competing products. The daily triage routine is paused since 2026-12-07.
 
 ## Hosted Deployment
-- A private, Entra-gated Azure instance serves Gies course staff. Its URL, app IDs, deploy details and key holders stay out of this repo; they live in the gitignored `internal/ops-hosted.local.md`.
+- **Paused (Vishal, 2026-12-11)** under the Instructure API Policy; do not restart it without his decision. The project is in maintenance mode: security, dependency and data-safety fixes only; no new tools, hosting guides or sign-in methods.
+- A private, Entra-gated Azure instance served Gies course staff. Its URL, app IDs, deploy details and key holders stay out of this repo; they live in the gitignored `internal/ops-hosted.local.md`.
 - HTTP mode: each caller sends `X-Canvas-Token`; `CANVAS_API_TOKEN` must never be set (startup guard); read-only unless `ALLOWED_WRITE_TOOLS` is set.
 - Merging to `main` does not deploy production. It deploys on a `v*` tag or `gh workflow run deploy-prod.yml --ref main`; `staging` deploys on push.
 
