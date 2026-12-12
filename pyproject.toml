@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "canvas-mcp"
-version = "1.19.0"
-description = "A Model Context Protocol server for Canvas LMS integration"
+version = "1.20.0"
+description = "Independent open-source Model Context Protocol server for Canvas LMS. Not an Instructure product; check authorization before live use."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
