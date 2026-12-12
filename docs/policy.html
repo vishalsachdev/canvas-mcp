@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Access and privacy | Canvas MCP</title>
+    <meta name="description" content="Check authorization before connecting Canvas MCP. Understand what an AI client may receive and how to evaluate offline.">
+    <link rel="canonical" href="https://canvas-mcp.illinihunt.org/policy.html">
+    <link rel="stylesheet" href="styles.css">
+    <style>main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.3rem 5rem; } main h1 { margin: 1rem 0; line-height: 1.2; } main.doc-content a { color: #174482; text-decoration: underline; } main p { margin-bottom: 1rem; }</style>
+</head>
+<body>
+<main class="doc-content">
+    <a href="index.html">← Canvas MCP</a>
+    <h1>Access and privacy</h1>
+    <p>Updated December 11, 2026</p>
+    <p>Canvas MCP is independent open-source software. It is not a product of Instructure, Inc. or the University of Illinois, and neither has endorsed, sponsored or approved it. Canvas is a trademark of Instructure, Inc. References to Canvas identify the product the software works with.</p>
+    <p><strong>This page is general information from the project maintainers. It is not legal advice, and it does not interpret any policy for your situation.</strong> Read the policies themselves. They can change, and this page may be out of date.</p>
+    <h2>Before connecting to Canvas</h2>
+    <p>The <a href="https://www.instructure.com/policies/canvas-api-policy">Instructure API Policy</a>, effective November 25, 2026, requires that use of the Canvas APIs be authorized by Instructure. Section 3(a) prohibits use without an active Integration Tier Partnership subscription on an Instructure Order Form, or Instructure’s express permission. Section 3(j) prohibits connecting to Instructure products or APIs through model context protocol servers or other technologies that Instructure has not approved. Canvas MCP is a model context protocol server. The maintainers have not obtained Instructure’s approval for any deployment.</p>
+    <p>This site has paused live setup instructions. It does not grant or confirm approval for any deployment.</p>
+    <h2>Who checks authorization?</h2>
+    <p>If you run Canvas MCP on your computer or host it for others, you are responsible for checking whether your use is authorized. The project maintainers cannot obtain approval on your behalf. Ask your Canvas administrator which terms apply to your installation, your AI client and the data you plan to use. Your institution’s agreement with Instructure and its own rules may add limits, for example on API tokens, on integrations, or on sending student records to an AI service.</p>
+    <p><strong>If you cannot confirm authorization, do not connect.</strong> If you have already connected, pause the connector while you check. The policy does not state an exception for local, personal or read-only access.</p>
+    <p>A working token, a developer key or a successful campus sign-in does not establish approval. Canvas’s developer documentation separately describes <a href="https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth">OAuth requirements</a> for applications that serve more than one user. Those are in addition to the API Policy. Do not collect other users’ personal tokens.</p>
+    <h2>What an AI service may receive</h2>
+    <p>Running the server locally does not keep all data on your device. Tool results can contain grades, submissions, messages and identifiers. Your client may send them to an AI provider. Optional masking does not cover every field or establish FERPA compliance.</p>
+    <p>Check who can access the data, where it is stored, how long it is retained and whether it is used for training. Canvas, your institution’s server, your AI client and the AI provider may each keep logs under different policies and agreements. Explain those practices and AI limitations to affected users. Label AI-generated reports and have a person verify outputs before any decision, grade or message.</p>
+    <h2>Offline evaluation and support</h2>
+    <p>Review the source and use synthetic records with a mock service. A dry run can still read real data. Do not use real credentials or student information in demonstrations or issue reports.</p>
+    <p>The <a href="https://github.com/vishalsachdev/canvas-mcp/blob/main/LICENSE">MIT license</a> covers the software and includes warranty and liability terms. It does not grant access to Canvas. For project questions use <a href="https://github.com/vishalsachdev/canvas-mcp/issues">GitHub issues</a>. For sensitive security reports follow the <a href="https://github.com/vishalsachdev/canvas-mcp/blob/main/SECURITY.md">private reporting instructions</a>.</p>
+</main>
+</body>
+</html>

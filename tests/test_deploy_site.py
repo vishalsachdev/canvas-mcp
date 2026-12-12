@@ -118,3 +118,8 @@ def test_deploys_when_home_env_has_no_cloudflare_token(project: Path, tmp_path_f
     assert result.returncode == 0, result.stderr
     call = calls.read_text(encoding="utf-8")
     assert call.startswith("token=unset ") and "wrangler pages deploy" in call and "--project-name=canvas-mcp" in call
+
+
+def test_withdrawn_testimonial_photo_is_not_in_the_repository():
+    # The source package ships docs/, so an ignore entry for the site alone would still distribute the photo.
+    assert not list((REPO_ROOT / "docs").rglob("drew-rozema*"))

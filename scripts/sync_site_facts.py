@@ -29,7 +29,7 @@ MARKED_FILES = {"docs/index.html": ("stars", "forks", "contributors", "stats_as_
 PLACES = (
     ("docs/index.html", r"[Uu]p to (\d+) (?:MCP )?tools", "tools", 5),
     ("docs/index.html", r'"softwareVersion": "([^"]+)"', "version", 1),
-    ("docs/index.html", r"v(\d+\.\d+\.\d+) Now Available", "version", 1),
+    ("docs/index.html", r"v(\d+\.\d+\.\d+) · Source reference", "version", 1),
     ("docs/index.html", r'<div class="stat-value">(\d+)</div>\s*<div class="stat-label">MCP Tools</div>', "tools", 1),
     ("docs/llms.txt", r"[Uu]p to (\d+) (?:MCP )?tools", "tools", 2),
     ("docs/llms.txt", r"(\d+) reusable agent skills", "skills", 1),

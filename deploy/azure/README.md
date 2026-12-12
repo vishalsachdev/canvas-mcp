@@ -1,14 +1,12 @@
 # Canvas MCP — Hosted HTTP Deployment Specification
 
-**Audience:** institutional teams (IT, learning technology, GRC/privacy) evaluating or standing up
-their own hosted instance of [canvas-mcp](https://github.com/vishalsachdev/canvas-mcp).
+> **Live Canvas access: check authorization first.** Canvas MCP is an independent open-source project, not an Instructure product.
+> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without an active Integration Tier Partnership subscription on an Instructure Order Form, or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
+> If you run your own installation, confirm that Instructure and your institution authorize your use before connecting. The maintainers cannot obtain approval for you.
+> A token, local installation, read-only mode or the MIT license does not establish that authorization.
+> For offline evaluation, use mock responses and synthetic data. [Access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
 
-**Status:** describes a pattern that has been running in production at a large public R1 since
-mid-2026. All identifiers below are placeholders — substitute your own.
-
-**Scope:** the multi-user **hosted HTTP** deployment. The default open-source product is the
-single-user **stdio** server (`canvas-mcp-server`, credentials from a local `.env`); that path needs
-none of this document. Read this only if you intend to run one server that many staff share.
+**Status:** Historical architecture reference, not current deployment instructions. Campus sign-in controls access to a server; it does not authorize a Canvas integration. [Canvas requires OAuth for multi-user applications](https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth). Do not ask users to supply personal access tokens.
 
 **In this folder:**
 
@@ -311,6 +309,8 @@ Interim workaround: enable the registry admin user and store its credentials as 
 retire it — get an Owner to grant `AcrPull`, switch to MI pull, then disable the admin user.
 
 ### 4.8 Client configuration
+
+> **Historical example only.** This shows how the former client passed a token. Do not use it to onboard users. Entra authenticates access to the MCP server; it does not obtain Canvas OAuth authorization. See [Canvas’s multi-user requirements](https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth).
 
 ```jsonc
 {

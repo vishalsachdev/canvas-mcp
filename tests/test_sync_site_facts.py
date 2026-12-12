@@ -92,3 +92,16 @@ def test_deleted_marker_is_an_error(root: Path, capsys):
     assert "<!-- fact:stars -->" not in edited and f'id="impact-stars">{stars}</div>' in edited
     assert run(root, "--check") == 2
     assert "'stars' is missing" in capsys.readouterr().err
+
+
+def test_version_badge_follows_pyproject_without_release_promotion(root: Path, capsys):
+    # The badge states the version only: the access notice pauses live setup, so it must not say "Now Available".
+    page = root / "docs/index.html"
+    assert "Now Available" not in page.read_text(encoding="utf-8")
+    project = root / "pyproject.toml"
+    project.write_text(re.sub(r'(?m)^version = "[^"]+"', 'version = "9.9.9"', project.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+
+    assert run(root, "--check") == 1
+    assert "docs/index.html version" in capsys.readouterr().err
+    assert run(root) == 0
+    assert "v9.9.9 · Source reference" in page.read_text(encoding="utf-8")

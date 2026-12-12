@@ -588,3 +588,20 @@ footer {
         flex-direction: column;
     }
 }
+
+.access-notice {
+    max-width: 46rem; margin: 1.25rem auto; padding: 1rem 1.25rem;
+    border-left: 4px solid #ffc66b; background: #252432; color: #fff;
+    font-size: 1rem; line-height: 1.55; text-align: left; overflow-wrap: anywhere;
+    scroll-margin-top: 6rem;
+}
+.access-notice strong { display: block; color: #ffda98; margin-bottom: .3rem; }
+.access-notice a { color: #a8e5ff; text-decoration: underline; }
+.mobile-menu-btn.policy-link { color: #174482; font-size: 1rem; text-decoration: underline; white-space: nowrap; }
+@media (max-width: 768px) {
+    .footer-left, .footer-links { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+}
+.doc-header .access-notice { margin-inline: 0; }
+.doc-content { min-width: 0; overflow-wrap: anywhere; }
+.doc-content table { display: block; overflow-x: auto; }
+.doc-content pre { max-width: 100%; overflow-x: auto; }
