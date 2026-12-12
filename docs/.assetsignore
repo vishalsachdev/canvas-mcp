@@ -25,5 +25,3 @@ superpowers/
 # Tracked in git, unlike the paths above: sync_site_facts.py reads it locally and in CI.
 data/
 
-# Do not publish the photo from the withdrawn testimonial.
-drew-rozema.jpeg
