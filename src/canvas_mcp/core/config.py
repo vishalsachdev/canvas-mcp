@@ -346,6 +346,31 @@ class Config:
             "MCP_ENTRA_ALLOW_ANY_TENANT_IDENTITY", False
         )
 
+        # Canvas OAuth sign-in (HTTP only): users sign in through Canvas with an
+        # admin-issued developer key instead of pasting a personal token. The
+        # Canvas callback is <MCP_BASE_URL>/auth/callback and must be listed on
+        # the key. CANVAS_OAUTH_SCOPES is the key's scope list (whitespace or
+        # comma separated); a key with Enforce Scopes refuses a sign-in without
+        # it. Users are allowed by Canvas user ID (MCP_CANVAS_ALLOWED_USER_IDS).
+        # Like the Entra allowlist, an empty list admits no one unless
+        # MCP_CANVAS_ALLOW_ANY_USER=true says so.
+        # CANVAS_OAUTH_AUTHENTICATION_PROVIDER (for example "saml") names the
+        # Canvas login to use, skipping a discovery page in front of /login.
+        self.canvas_oauth_enabled = _bool_env("CANVAS_OAUTH_ENABLED", False)
+        self.canvas_oauth_client_id = os.getenv("CANVAS_OAUTH_CLIENT_ID", "").strip()
+        self.canvas_oauth_client_secret = os.getenv("CANVAS_OAUTH_CLIENT_SECRET", "").strip()
+        self.canvas_oauth_scopes = tuple(
+            dict.fromkeys(os.getenv("CANVAS_OAUTH_SCOPES", "").replace(",", " ").split())
+        )
+        self.canvas_oauth_authentication_provider = os.getenv(
+            "CANVAS_OAUTH_AUTHENTICATION_PROVIDER", ""
+        ).strip()
+        self.mcp_base_url = os.getenv("MCP_BASE_URL", "").strip().rstrip("/")
+        self.mcp_canvas_allowed_user_ids = _parse_keys(
+            os.getenv("MCP_CANVAS_ALLOWED_USER_IDS", "")
+        )
+        self.mcp_canvas_allow_any_user = _bool_env("MCP_CANVAS_ALLOW_ANY_USER", False)
+
         # --- Self-service access-approval flow (hosted-only; off by default) ---
         # Feature flag. When false (default) the gate behaves exactly as before
         # and the /admin/access/* routes 404. See internal access-approval spec.
