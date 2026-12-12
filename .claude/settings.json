@@ -28,13 +28,7 @@
   },
   "permissions": {
     "ask": [
-      "Bash(python -c:*)",
       "mcp__canvas-api__execute_typescript",
-      "Bash(curl:*)",
-      "Bash(bash -c:*)",
-      "Bash(codex:*)",
-      "Bash(chmod:*)",
-      "Bash(git tag:*)",
       "mcp__canvas__execute_typescript",
       "mcp__canvas-mcp__execute_typescript",
       "mcp__canvas_api__execute_typescript"
