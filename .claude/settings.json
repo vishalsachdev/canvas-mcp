@@ -19,11 +19,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/gh_write_gate.py\"",
-            "timeout": 10
-          },
-          {
-            "type": "command",
             "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/git_push_gate.py\" || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"git push gate: the hook did not run\"}}'",
             "timeout": 10
           }
@@ -40,13 +35,9 @@
       "Bash(codex:*)",
       "Bash(chmod:*)",
       "Bash(git tag:*)",
-      "Bash(az webapp *)",
-      "Bash(npx wrangler *)",
       "mcp__canvas__execute_typescript",
       "mcp__canvas-mcp__execute_typescript",
-      "mcp__canvas_api__execute_typescript",
-      "Bash(wrangler *)",
-      "Bash(npx wrangler@*)"
+      "mcp__canvas_api__execute_typescript"
     ]
   }
 }
