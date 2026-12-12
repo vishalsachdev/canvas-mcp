@@ -144,24 +144,24 @@ Canvas MCP provides **up to 131 tools** for interacting with Canvas LMS; the def
 
 The Canvas MCP Server bridges the gap between AI assistants and Canvas Learning Management System, providing role-specific workflows for students, educators, learning designers, and developers. Built on the Model Context Protocol (MCP), it is designed for MCP-compatible clients; setup and supported capabilities vary by client.
 
-## Latest Release: v1.19.0
+## Latest Release: v1.20.0
+
+**Released:** December 2026 | **[Full Changelog](./CHANGELOG.md)** | **[All Releases](https://github.com/vishalsachdev/canvas-mcp/releases)**
+
+This release adds the access notice at the top of this page and pauses live setup instructions. It does not grant or confirm permission to access Canvas.
+
+- Grading tools read the current grade first and refuse to replace it unless told to ([#613](https://github.com/vishalsachdev/canvas-mcp/pull/613)). This changes the default of `bulk_grade_submissions` and `grade_with_rubric`.
+- New read tools: `list_planner_items`, and the optional `list_course_media` and `get_media_transcript`, which are off by default.
+- Fixes to student grade and submission-status reporting.
+
+## Previous Release: v1.19.0
 
 Local servers default to read-only. This does not establish permission to access Canvas.
 
-[Full Changelog](./CHANGELOG.md) | [All Releases](https://github.com/vishalsachdev/canvas-mcp/releases)
-
-## Previous Release: v1.18.0
-
-**Released:** November 2026 | **[Full Changelog](./CHANGELOG.md)** | **[All Releases](https://github.com/vishalsachdev/canvas-mcp/releases)**
-
-A minor release with one breaking change, in the TypeScript sandbox (local and container mode).
-
-- **Breaking: the sandbox network guard fails closed** ([#582](https://github.com/vishalsachdev/canvas-mcp/pull/582)). Code run by `execute_typescript` can connect only to a host on the sandbox allowlist. A connection with no host, a local socket path or UDP is refused with `SANDBOX_NETWORK_BLOCKED`.
-- The check runs at the socket level, so `net`, `tls`, `http`, `https`, `http2` and `fetch` all go through it, and every worker thread loads the guard.
-- The guard remains a JavaScript-level control. Kernel-level egress is tracked in [#157](https://github.com/vishalsachdev/canvas-mcp/issues/157).
-
 <details>
 <summary>Previous releases</summary>
+
+**v1.18.0** — One breaking change in the TypeScript sandbox: the network guard fails closed, so code run by `execute_typescript` can connect only to a host on the sandbox allowlist ([#582](https://github.com/vishalsachdev/canvas-mcp/pull/582)).
 
 **v1.17.0** — Course names resolve in one call and an unmatched course identifier is refused ([#567](https://github.com/vishalsachdev/canvas-mcp/pull/567)); `create_rubric` no longer replaces an attached rubric; a hosted server with an empty Entra allowlist needs an explicit setting ([#563](https://github.com/vishalsachdev/canvas-mcp/pull/563)).
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.0] — 2026-12-11
+
+### Access notice
+
+- **Check authorization before connecting to Canvas.** The [Instructure API Policy](https://www.instructure.com/policies/canvas-api-policy), effective November 25, 2026, requires that API use be authorized by Instructure. Section 3(a) prohibits use without an active Integration Tier Partnership subscription on an Instructure Order Form, or Instructure's express permission. Section 3(j) prohibits access through model context protocol servers that Instructure has not approved. The README, the website and `AGENTS.md` now carry this notice, and live setup instructions are paused ([#638](https://github.com/vishalsachdev/canvas-mcp/pull/638)). This release does not grant or confirm permission to access Canvas. See [Access and privacy](https://canvas-mcp.illinihunt.org/policy.html).
+
 ### Added
 
 - `list_planner_items` exposes the complete local-day workload, including instructor-created reading Pages and ungraded discussions with to-do dates, with deadlines, scheduling, and completion labelled separately.
@@ -18,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Submission status handles excused and ungraded work.** `get_my_submission_status` no longer counts an excused assignment as missing or an ungraded item as overdue ([#623](https://github.com/vishalsachdev/canvas-mcp/pull/623)).
+- Course context codes are built from validated numeric Canvas IDs, so an unresolved course name can no longer reach a calendar or planner request ([#629](https://github.com/vishalsachdev/canvas-mcp/pull/629)).
 - **Submission status now flags incomplete all-course checks.** If Canvas fails to return assignments for a course, `get_my_submission_status` names the unchecked course rather than silently skipping it or reporting that no assignments exist.
 - **`get_my_course_grades` reads your student enrollment and says why a grade is missing.** The tool took the first enrollment Canvas listed for a course, so a TA or observer role, or a second section, listed ahead of the student enrollment showed "No grade yet" for a course that had a grade. It now reads the student enrollment. A course without a letter grading scheme no longer shows `None (85.0%)`: the percentage is shown alone. A course whose instructor hides totals from students (`hide_final_grades`, where Canvas sends no computed scores) says so and points to `get_my_assignment_scores`, instead of "No grade yet". A final score shown on its own is labelled as one, and a course you teach but do not take says that you are not enrolled as a student.
 - **Grade tools no longer fail a whole course when Canvas sends a null flag.** Canvas returns `excused: null` on "grade incomplete" submissions, and the grade model refused any flag that was not `true` or `false`, so `get_my_assignment_scores` and the other tools built on it failed with `MalformedGradeData` for every assignment in the course. A null `excused`, `missing`, `late`, `published` or `omit_from_final_grade` now counts as absent; text such as `"false"` is still refused. Reported by @kommade (#609).
