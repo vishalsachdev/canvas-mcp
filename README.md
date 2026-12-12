@@ -20,6 +20,10 @@ MCP server for Canvas LMS with **up to 131 tools** and **8 agent skills**. Desig
 
 Live setup instructions are paused. See the [access and privacy notice](https://canvas-mcp.illinihunt.org/policy.html). Local execution can still send tool results to an AI provider. Review data handling and authorization before use.
 
+## Project status: maintenance mode
+
+Since December 11, 2026, the project accepts only security fixes, dependency updates and fixes that protect data on existing installations. It does not accept new tools, hosting guides or sign-in methods while live setup is paused. Please open an issue before you start a pull request.
+
 ## For AI Agents
 
 <!--
