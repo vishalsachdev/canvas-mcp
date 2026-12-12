@@ -4,58 +4,21 @@
 
 # Canvas MCP Server
 
+> **Live Canvas access: check authorization first.** Canvas MCP is an independent open-source project, not an Instructure product.
+> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without a partnership subscription or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
+> If you run your own installation, confirm that Instructure and your institution authorize your use before connecting. The maintainers cannot obtain approval for you.
+> A token, local installation, read-only mode or the MIT license does not establish that authorization.
+> For offline evaluation, use mock responses and synthetic data. [Access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
+
 <!--mcp-name: io.github.vishalsachdev/canvas-mcp-->
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![skills.sh](https://img.shields.io/badge/skills.sh-canvas--mcp-blue)](https://skills.sh)
 
 MCP server for Canvas LMS with **up to 131 tools** and **8 agent skills**. Designed for Claude Desktop, Cursor, Codex, Windsurf, and [40+ other agents](https://skills.sh); setup and capabilities vary by client.
 
-## Quick Start
+## Access requirements
 
-> [!IMPORTANT]
-> **Breaking change for local users in v1.19.0.** Builds containing PR #599 start
-> in read-only mode unless you enable specific write tools. If you use Canvas MCP
-> to edit, publish, grade, or message, see [Enable specific write tools](#enable-specific-write-tools)
-> before upgrading. The v1.18.0 Claude Desktop bundle predates the new setting.
-
-### Faculty quick start
-
-**Claude Desktop:** download `canvas-mcp.mcpb` from the [latest release](https://github.com/vishalsachdev/canvas-mcp/releases/latest) and double-click it. It prompts for your Canvas URL and token. The URL must include `/api/v1`. No terminal needed. [Details and Windows notes](#install-as-a-claude-desktop-extension-easiest).
-
-**Cursor, Claude Code, and other clients:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), then add this to the client config. Put your token and Canvas URL in the client's `env` block. A `.env` file in the current directory is not loaded for this path.
-
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "uvx",
-      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
-      "env": {
-        "CANVAS_API_TOKEN": "your_token",
-        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
-      }
-    }
-  }
-}
-```
-
-Cursor reads `~/.cursor/mcp.json` on macOS and Linux, and `%USERPROFILE%\.cursor\mcp.json` on Windows. A project file at `.cursor/mcp.json` also works.
-
-The one-liner `uvx --from canvas-mcp canvas-mcp-server` works with the published PyPI package. After a release that includes the `canvas-mcp` console script, `uvx canvas-mcp` is an equivalent short form.
-
-Get a Canvas API token from **Canvas → Account → Settings → New Access Token**. Some institutions issue tokens by request form instead. Illinois steps are under [Configure Environment](#2-configure-environment).
-
-**Verify:** after you have a token, `uvx --from canvas-mcp canvas-mcp-server --test` should report a successful Canvas connection. Then restart your client.
-
-**Optional: add the workflow skills.** These teach your agent the multi-step recipes (weekly plan, morning check, bulk grading, peer review, course QC) on top of the tools:
-
-```bash
-npx skills add vishalsachdev/canvas-mcp
-```
-
-See [Agent Skills](#-agent-skills) for the list. If your agent is Claude Code, the same recipes are also available as slash commands.
-
-For a source install (`git clone` and a virtualenv), see [Local Installation](#local-installation).
+Live setup instructions are paused. See the [access and privacy notice](https://canvas-mcp.illinihunt.org/policy.html). Local execution can still send tool results to an AI provider. Review data handling and authorization before use.
 
 ## For AI Agents
 
@@ -183,8 +146,7 @@ The Canvas MCP Server bridges the gap between AI assistants and Canvas Learning 
 
 ## Latest Release: v1.19.0
 
-Local Canvas MCP servers default to read-only. To continue editing, publishing,
-grading, or messaging, [enable the specific tools you use](#enable-specific-write-tools).
+Local servers default to read-only. This does not establish permission to access Canvas.
 
 [Full Changelog](./CHANGELOG.md) | [All Releases](https://github.com/vishalsachdev/canvas-mcp/releases)
 
@@ -260,7 +222,7 @@ Get AI-powered assistance with:
 - Accessing course content and discussions
 - Organizing your TODO list
 
-**[→ Get Started as a Student](https://canvas-mcp.illinihunt.org/student-guide.html)**
+**[→ Student reference](https://canvas-mcp.illinihunt.org/student-guide.html)**
 
 ### For Educators 👨‍🏫
 Enhance your teaching with:
@@ -270,7 +232,7 @@ Enhance your teaching with:
 - Privacy controls designed to support FERPA-conscious workflows
 - Bulk messaging and communication tools
 
-**[→ Get Started as an Educator](https://canvas-mcp.illinihunt.org/educator-guide.html)**
+**[→ Educator reference](https://canvas-mcp.illinihunt.org/educator-guide.html)**
 
 ### For Learning Designers 🎨
 AI-powered course design and quality assurance:
@@ -285,16 +247,6 @@ AI-powered course design and quality assurance:
 
 Pre-built workflow recipes that teach AI agents how to use Canvas MCP tools effectively. Available for **40+ coding agents** via [skills.sh](https://skills.sh), or as Claude Code-specific slash commands.
 
-### Install via skills.sh (Any Agent)
-
-Skills call the MCP tools, so [install the server](#quick-start) first; a skill without the server has nothing to run.
-
-```bash
-npx skills add vishalsachdev/canvas-mcp
-```
-
-This launches an interactive picker to install skills into your agent of choice (Claude Code, Cursor, Codex, OpenCode, Cline, Zed, and [many more](https://skills.sh)).
-
 | Skill | For | What It Does |
 |-------|-----|--------------|
 | `canvas-week-plan` | Students | Weekly planner: due dates, submission status, grades, peer reviews |
@@ -305,28 +257,6 @@ This launches an interactive picker to install skills into your agent of choice 
 | `canvas-course-qc` | Learning Designers | Pre-semester quality audit: structure, content, publishing, completeness |
 | `canvas-accessibility-auditor` | Learning Designers | WCAG scan, prioritized report, guided remediation, verification |
 | `canvas-course-builder` | Learning Designers | Scaffold courses from specs, templates, or existing courses |
-
-Install a specific skill:
-
-```bash
-npx skills add vishalsachdev/canvas-mcp -s canvas-week-plan
-```
-
-### Claude Code Slash Commands
-
-If you use [Claude Code](https://claude.ai/code), the same workflows are also available as slash commands:
-
-```
-You: /canvas-morning-check CS 101
-Claude: [Generates comprehensive course status report]
-
-You: /canvas-week-plan
-Claude: [Shows prioritized weekly assignment plan]
-```
-
-Claude Code skills are located in `.claude/skills/` and can be customized for your workflow.
-
-**Want a custom skill?** [Submit a request](https://github.com/vishalsachdev/canvas-mcp/issues/new?labels=skill-request&title=[Skill%20Request]) describing your repetitive workflow!
 
 ## 🔒 Privacy & Data Protection
 
@@ -351,315 +281,9 @@ When `ENABLE_DATA_ANONYMIZATION=true` is enabled, supported identity fields are 
 
 ## Hosted Server (Retired)
 
-The public hosted server (`mcp.illinihunt.org`) has been **retired**. A public MCP endpoint without an access gate isn't safe to operate — it would expose the built-in code-execution tool — so the supported path is **[local installation](#local-installation)** below.
+The public hosted server has been **retired**. For independent installations, review the [access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
 
-The HTTP/streamable transport itself remains fully supported for **self-hosting behind your own authentication** (`canvas-mcp-server --transport streamable-http`). Running a shared, authenticated instance for your institution? See **[deploy/azure/](deploy/azure/)** for a production-tested deployment specification (Azure App Service + Entra ID platform auth, per-user Canvas tokens) with sample workflow and config templates.
-
----
-
-## Prerequisites (Local Installation)
-
-- **Python 3.11+** - Required for modern features and type hints
-- **Canvas API Access** - API token and institution URL
-- **MCP Client** - An MCP-compatible client (Claude Desktop, Cursor, Zed, Windsurf, Continue, etc.); setup and capabilities vary by client
-
-### Supported MCP Clients
-
-Canvas MCP is designed for MCP-compatible clients, including [Claude Desktop](https://claude.ai/download), [Codex](https://developers.openai.com/codex), [Cursor](https://cursor.sh), [Zed](https://zed.dev), [Windsurf](https://codeium.com/windsurf), [Continue](https://continue.dev), [Replit](https://replit.com), and [Copilot Studio](https://www.microsoft.com/microsoft-copilot/microsoft-copilot-studio). Setup details and supported capabilities vary by client.
-
-Canvas MCP uses documented Canvas API patterns such as a User-Agent header and `per_page` pagination. It is intended for Canvas Cloud and compatible self-hosted instances.
-
-## Install as a Claude Desktop Extension (easiest)
-
-If you use **Claude Desktop**, you can install Canvas MCP with one click — no terminal, no config-file editing:
-
-1. Download `canvas-mcp.mcpb` from the [latest release](https://github.com/vishalsachdev/canvas-mcp/releases/latest).
-2. Double-click the file (or drag it into Claude Desktop → Settings → Extensions).
-3. When prompted, enter your **Canvas API URL** — this must include the `/api/v1` path (e.g. `https://canvas.youruniversity.edu/api/v1`) — and your **Canvas API token** (Canvas → Account → Settings → New Access Token — some institutions issue these by request form instead, see [below](#2-configure-environment)). The token is stored in your OS keychain.
-
-The extension runs the server locally and calls Canvas with **your own** token, so requests use that token's Canvas permissions. Canvas and your AI client may retain their own activity records. The extension uses `uv` to select Python 3.13 and manage dependencies; `uv` downloads Python 3.13 on first launch if it is missing (internet access is required, and Python downloads must be allowed). You do not need to install Python separately or change your system's default Python. For other clients, or to run from source, use the manual setup below.
-
-**Windows troubleshooting:** `spawn uv ENOENT` means Claude Desktop cannot find `uv`. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then fully quit and reopen Claude Desktop so it picks up the updated PATH. Older extension bundles can select Python 3.15 and fail while compiling `cffi` with a "Microsoft Visual C++ 14.0 or greater is required" error; explicitly select Python 3.13 with `uv run --python 3.13` in a manual client configuration instead of installing a compiler. See [issue #391](https://github.com/vishalsachdev/canvas-mcp/issues/391). Existing released bundles do not acquire launcher changes until you install a release containing them.
-
-## Enable specific write tools
-
-If you only look up Canvas information or draft changes for review, keep the
-read-only default. If you want to edit existing Canvas pages, enable
-`edit_page_content`. Publishing an existing page also needs
-`update_page_settings`. Adding an assignment, entering grades, and sending
-messages each require their own tool permission. See the [tool reference](tools/README.md)
-for exact names.
-
-- **Claude Desktop extension:** In a bundle containing PR #599, open the Canvas
-  MCP extension settings and enter `edit_page_content` in **Allowed write tools**.
-  The default is `none`. Use commas to separate names if you need multiple tools.
-- **Codex, Claude Code, Cursor, and other local clients:** Set
-  `ALLOWED_WRITE_TOOLS=edit_page_content` in the environment of the Canvas MCP
-  server entry or in the server's `.env`. Configure each server process that
-  needs write access. For Codex, add the following to the existing server
-  configuration, using your server entry's name.
-
-  ```toml
-  [mcp_servers.canvas-api.env]
-  ALLOWED_WRITE_TOOLS = "edit_page_content"
-  ```
-
-- **Shared HTTP or Azure:** The server operator sets the allowlist on the hosted
-  server. HTTP already defaults to read-only.
-
-Restart the server or client, then check the client's MCP tool list for the
-expected tool. An unknown name stops the server at startup. The allowlist grants
-access to whole tools, and Canvas applies the permissions of the caller's token.
-
-## Local Installation
-
-### Install from PyPI with uvx
-
-If you already have [uv](https://docs.astral.sh/uv/getting-started/installation/), you do not need to clone the repo:
-
-```bash
-uvx --from canvas-mcp canvas-mcp-server --help
-```
-
-Put `CANVAS_API_TOKEN` and `CANVAS_API_URL` in your MCP client's `env` block, as shown in the [Faculty quick start](#faculty-quick-start). Do not rely on a `.env` file for this path. A PyPI or `uvx` install does not load `.env` from the current directory.
-
-The rest of this section is the source install (`git clone`, virtualenv, and a `.env` file).
-
-### 1. Install Dependencies
-
-```bash
-# (Recommended) Use a dedicated virtualenv so the MCP binary is in a stable location
-python3 -m venv .venv
-. .venv/bin/activate
-
-# Install the package editable
-pip install -e .
-```
-
-### 2. Configure Environment
-
-```bash
-# Copy environment template
-cp env.template .env
-
-# Edit with your Canvas credentials
-# Required: CANVAS_API_TOKEN, CANVAS_API_URL
-```
-
-Get your Canvas API token from: **Canvas → Account → Settings → New Access Token**
-
-> **Some institutions gate token creation.** Where self-service is disabled, the
-> "New Access Token" button is missing or errors out, and tokens are issued through an
-> IT request form instead. Check your institution's IT knowledge base before concluding
-> that API access is unavailable to you.
->
-> **University of Illinois Urbana-Champaign** works this way for *everyone* — students
-> and instructors alike. Request a token with the
-> [Canvas API Token Request form](https://help.uillinois.edu/TDClient/42/UIUC/Requests/TicketRequests/NewForm?ID=4AZBjiZfXWs_&RequestorType=Service)
-> (NetID login required). Once it is approved:
->
-> 1. Go to **Canvas → Account → Settings → Approved Integrations**, find the new token,
->    click **Activate**, and refresh the page.
-> 2. Retrieve the token value from the U of I Box link Technology Services sends you.
->
-> As of August 2026, all new Illinois tokens carry a **30-day expiration** (an upstream
-> Instructure requirement). Expiry is not monitored or announced, and expired tokens are
-> removed without notice — request the replacement before the current one lapses.
-> Full details: [Answers KB 150325](https://answers.uillinois.edu/illinois/internal/150325).
->
-> **Students elsewhere**: if you see "There is a limit to the number of access tokens you
-> can create" or cannot find the token creation option, contact your institution's Canvas
-> administrator or IT support department to request API access.
-
-### 3. MCP Client Configuration
-
-Canvas MCP is designed for MCP-compatible clients. Below are configuration examples for popular clients; exact setup and capabilities vary by client:
-
-<details open>
-<summary><strong>Claude Desktop</strong> (Most Popular)</summary>
-
-**Configuration file location:**
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-
-**Recommended (uvx, no clone):**
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "uvx",
-      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
-      "env": {
-        "CANVAS_API_TOKEN": "your_token",
-        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
-      }
-    }
-  }
-}
-```
-
-**From a local clone:**
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"
-    }
-  }
-}
-```
-
-**Note**: For the clone path, use the absolute path to your virtualenv binary to avoid issues with shell-specific PATH entries (e.g., pyenv shims). A `.env` file at the repo root is loaded for that path. For `uvx`, put credentials in the `env` block instead.
-
-</details>
-
-<details>
-<summary><strong>Codex</strong></summary>
-
-Codex can launch the server as a local stdio MCP server. Add this entry to `~/.codex/config.toml`, replacing the example paths with absolute paths on your machine:
-
-```toml
-[mcp_servers.canvas-api]
-command = "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"
-cwd = "/absolute/path/to/canvas-mcp"
-```
-
-Setting `cwd` to the repository lets the server find the `.env` file created above even when you start Codex elsewhere. Alternatively, register the command with the Codex CLI:
-
-```bash
-codex mcp add canvas-api -- /absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server
-```
-
-The CLI command does not set a persistent working directory. After running it, add the `cwd` line to the existing `[mcp_servers.canvas-api]` table in `~/.codex/config.toml`; do not create a second table with the same name.
-
-Run `codex mcp list` to verify the registration, then restart Codex. In the Codex TUI, `/mcp` shows the active server and its tools.
-
-</details>
-
-<details>
-<summary><strong>Cursor</strong></summary>
-
-**Configuration file location:**
-- **macOS/Linux**: `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project)
-- **Windows**: `%USERPROFILE%\.cursor\mcp.json`
-
-**Recommended (uvx, no clone):**
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "uvx",
-      "args": ["--from", "canvas-mcp", "canvas-mcp-server"],
-      "env": {
-        "CANVAS_API_TOKEN": "your_token",
-        "CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"
-      }
-    }
-  }
-}
-```
-
-**From a local clone:**
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Zed</strong></summary>
-
-**Configuration:** Add to Zed's `settings.json` (accessible via Settings menu)
-
-```json
-{
-  "context_servers": {
-    "canvas-api": {
-      "command": {
-        "path": "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server",
-        "args": []
-      }
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Windsurf IDE</strong></summary>
-
-**Configuration file location:**
-- **macOS**: `~/Library/Application Support/Windsurf/mcp_config.json`
-- **Windows**: `%APPDATA%\Windsurf\mcp_config.json`
-
-**Configuration:**
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Continue</strong></summary>
-
-**Configuration:** Add to Continue's `config.json` (accessible via Continue settings)
-
-```json
-{
-  "mcpServers": {
-    "canvas-api": {
-      "command": "/absolute/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Other MCP Clients</strong></summary>
-
-For other MCP-compatible clients, the general pattern is:
-
-1. Locate your client's MCP configuration file
-2. Add a server entry with:
-   - **Server name**: `canvas-api` (or any name you prefer)
-   - **Command**: Full path to `canvas-mcp-server` binary
-   - **Optional args**: Additional arguments if needed
-
-Consult your client's MCP documentation for specific configuration format and file locations.
-
-</details>
-
-> **Windows users**: Replace forward slashes with backslashes in paths (e.g., `C:\Users\YourName\canvas-mcp\.venv\Scripts\canvas-mcp-server.exe`)
-
-## Verification
-
-Test your setup:
-
-```bash
-# Test Canvas API connection
-canvas-mcp-server --test
-
-# View configuration
-canvas-mcp-server --config
-
-# Start server (for manual testing)
-canvas-mcp-server
-```
+The HTTP transport is a technical capability, not an authorization to deploy. The [Canvas OAuth documentation](https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth) requires OAuth for multi-user applications.
 
 ## Available Tools
 
@@ -704,25 +328,7 @@ For bulk operations (30+ items), Canvas MCP supports **TypeScript code execution
 Use `search_canvas_tools` to discover available operations, then `execute_typescript` to run them locally. The default sandbox applies time, memory, environment, and best-effort network controls, but it is not a complete security boundary; use stronger external isolation when untrusted code or strict egress control is required (see [issue #157](https://github.com/vishalsachdev/canvas-mcp/issues/157)). Works on macOS, Linux, and Windows.
 
 <details>
-<summary>Code execution examples and security details</summary>
-
-### Bulk Grading Example
-
-```typescript
-import { bulkGrade } from './canvas/grading/bulkGrade';
-
-await bulkGrade({
-  courseIdentifier: "60366",
-  assignmentId: "123",
-  gradingFunction: (submission) => {
-    const notebook = submission.attachments?.find(f =>
-      f.filename.endsWith('.ipynb')
-    );
-    if (!notebook) return null;
-    return { points: 100, comment: "Great work!" };
-  }
-});
-```
+<summary>Code execution security details</summary>
 
 ### Security Modes
 
@@ -736,19 +342,10 @@ See [Bulk Grading Example](examples/bulk_grading_example.md) for a detailed walk
 
 </details>
 
-## Usage
-
-MCP clients start the server automatically. Just ask naturally:
-
-- *"What's due this week?"* / *"Show my grades"* / *"What peer reviews do I need?"*
-- *"Who hasn't submitted Assignment 3?"* / *"Send reminders to missing students"*
-
-Quick start guides: [Student](examples/student_quickstart.md) | [Educator](examples/educator_quickstart.md) | [Real-World Workflows](examples/real_world_workflows.md) | [Troubleshooting](examples/common_issues.md)
-
 ## Documentation
 
 - **[Tool Documentation](tools/README.md)** — Reference for the available tools, including optional feature-gated tools
-- **[Student Guide](https://canvas-mcp.illinihunt.org/student-guide.html)** — Getting started as a student
+- **[Student Guide](https://canvas-mcp.illinihunt.org/student-guide.html)** — Student tool reference
 - **[Educator Guide](https://canvas-mcp.illinihunt.org/educator-guide.html)** — FERPA considerations and educator workflows
 - **[Bulk Grading Example](examples/bulk_grading_example.md)** — Batch grading walkthrough
 - **[Development Guide](CLAUDE.md)** — Architecture and contributing
@@ -759,15 +356,6 @@ Quick start guides: [Student](examples/student_quickstart.md) | [Educator](examp
 Built on **FastMCP** with async `httpx`, `pydantic` validation, and `python-dotenv` configuration. Modern `src/` layout with `pyproject.toml`, type hints across core paths, connection pooling, pagination, and rate limiting. An automated test suite and `ruff` + `black` support code quality.
 
 </details>
-
-## Troubleshooting
-
-If you encounter issues:
-
-1. **Server Won't Start** - Verify your [Local Installation](#local-installation) setup: `.env` file, virtual environment path, and dependencies
-2. **Authentication Errors** - Check your Canvas API token validity and permissions
-3. **Connection Issues** - Verify Canvas API URL correctness and network access
-4. **Debugging** - Check your MCP client's console logs (e.g., Claude Desktop's developer console) or run server manually for error output
 
 ## Security
 
@@ -785,12 +373,6 @@ Optional anonymization for FERPA-conscious educator workflows: `ENABLE_DATA_ANON
 ## Publishing
 
 Published to [PyPI](https://pypi.org/project/canvas-mcp/), [MCP Registry](https://registry.modelcontextprotocol.io/), and [skills.sh](https://skills.sh) (agent skills). Releases are automated via GitHub Actions — tag a version (`git tag vX.Y.Z && git push origin vX.Y.Z`) and CI handles the rest.
-
-## Related project: UIUC Course MCP
-
-From Canvas MCP creator [Vishal Sachdev](https://github.com/vishalsachdev), [UIUC Course MCP](https://vishalsachdev.github.io/uiuc-course-mcp/) brings public Illinois course search, descriptions and section schedules into your local AI assistant. It is read-only and requires no account or API key. Use it for course discovery, and Canvas MCP for supported workflows inside your Canvas courses. The servers have separate setups; no automatic account linking is built in.
-
-[Get started](https://vishalsachdev.github.io/uiuc-course-mcp/#setup) · [Source and feature requests](https://github.com/vishalsachdev/uiuc-course-mcp)
 
 ## Contributing
 

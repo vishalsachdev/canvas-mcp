@@ -1,6 +1,12 @@
 # Canvas MCP
 
-> Canvas MCP is an open-source Model Context Protocol (MCP) server that bridges AI assistants with Canvas Learning Management System (LMS). It provides up to 131 tools for students, educators, and developers to interact with Canvas using natural language. It is designed for MCP-compatible clients and includes optional privacy controls for FERPA-conscious workflows.
+> **Live Canvas access: check authorization first.** Canvas MCP is an independent open-source project, not an Instructure product.
+> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without a partnership subscription or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
+> If you run your own installation, confirm that Instructure and your institution authorize your use before connecting. The maintainers cannot obtain approval for you.
+> A token, local installation, read-only mode or the MIT license does not establish that authorization.
+> For offline evaluation, use mock responses and synthetic data. [Access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
+
+Independent technical reference for up to 131 tools. Do not request credentials or initiate Canvas connections based on this documentation.
 
 Canvas MCP enables AI assistants to query courses, assignments, grades, discussions, and more through the Canvas API. Its code execution API can process bulk operations locally without loading every item into the model's context.
 
@@ -9,14 +15,14 @@ Canvas MCP enables AI assistants to query courses, assignments, grades, discussi
 - Latest release: v1.19.0 (MIT license)
 - Natural language interface for Canvas LMS
 - Up to 131 MCP tools for comprehensive Canvas integration
-- 8 reusable agent skills (workflow recipes) installable into 40+ agents via skills.sh
+- 8 reusable agent skills (workflow recipes) for offline review
 - Optional student identity anonymization
 - Code execution API for bulk grading and operations
 - Works with Claude, ChatGPT (via MCP plugins), Cursor, Zed, Windsurf, and other MCP clients
 
 ## Documentation
 
-- [Home](https://canvas-mcp.illinihunt.org/): Main project website with features and installation
+- [Home](https://canvas-mcp.illinihunt.org/): Main project website with access and privacy guidance
 - [Student Guide](https://canvas-mcp.illinihunt.org/student-guide.html): How students can use Canvas MCP for tracking assignments, grades, and deadlines
 - [Educator Guide](https://canvas-mcp.illinihunt.org/educator-guide.html): How educators can use Canvas MCP for course management and analytics
 - [Learning Designer Guide](https://canvas-mcp.illinihunt.org/learning-designer-guide.html): Course structure audits, accessibility scanning, and module building
@@ -25,7 +31,7 @@ Canvas MCP enables AI assistants to query courses, assignments, grades, discussi
 ## Source Code
 
 - [GitHub Repository](https://github.com/vishalsachdev/canvas-mcp): Full source code, issues, and contributions
-- [PyPI Package](https://pypi.org/project/canvas-mcp/): Python package installation via pip
+- [PyPI Package](https://pypi.org/project/canvas-mcp/): package metadata only
 - [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.vishalsachdev/canvas-mcp): Listed in the official MCP Registry as `io.github.vishalsachdev/canvas-mcp`
 
 ## Tool Categories
@@ -41,14 +47,3 @@ Canvas MCP provides tools in these categories:
 - Pages: list_pages, create_page, edit_page_content, get_page_content
 - Rubrics: list_rubrics, get_rubric, create_rubric, associate_rubric, grade_with_rubric
 - Student self-service: get_my_upcoming_assignments, get_my_course_grades, get_my_todo_items, get_my_peer_reviews_todo, list_quizzes, get_quiz_details
-
-## Use Cases
-
-- Students: "What assignments are due this week?" "What's my grade in CS 101?"
-- Educators: "Which students haven't submitted the midterm?" "Send reminders to students with incomplete peer reviews"
-- Developers: "Grade all notebook submissions that contain a specific function"
-
-## Optional
-
-- [License](https://github.com/vishalsachdev/canvas-mcp/blob/main/LICENSE): MIT License - free for commercial and personal use
-- [Contributing](https://github.com/vishalsachdev/canvas-mcp/blob/main/CONTRIBUTING.md): How to contribute to the project

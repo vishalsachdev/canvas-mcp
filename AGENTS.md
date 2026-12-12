@@ -1,5 +1,11 @@
 # Canvas MCP - AI Agent Guide
 
+> **Live Canvas access: check authorization first.** Canvas MCP is an independent open-source project, not an Instructure product.
+> [Instructure’s API Policy](https://www.instructure.com/policies/canvas-api-policy) requires that API use be authorized by Instructure. Section 3(a) prohibits use without a partnership subscription or Instructure’s express permission, and section 3(j) prohibits access through MCP servers that Instructure has not approved. Read the policy itself; this note is not legal advice.
+> If you run your own installation, confirm that Instructure and your institution authorize your use before connecting. The maintainers cannot obtain approval for you.
+> A token, local installation, read-only mode or the MIT license does not establish that authorization.
+> For offline evaluation, use mock responses and synthetic data. [Access and privacy guidance](https://canvas-mcp.illinihunt.org/policy.html).
+
 This guide helps AI agents (Claude, Cursor, Zed, Windsurf, and other MCP clients) effectively use the Canvas MCP server.
 
 ## Quick Start
@@ -8,20 +14,9 @@ Canvas MCP is a Model Context Protocol server that bridges AI assistants with Ca
 
 **Key capability:** The server supports both traditional MCP tool calls and a code execution API. Process bulk operations locally without loading every item into the model’s context.
 
-## Authentication
+## Access requirements
 
-All tools require a valid Canvas API token.
-
-> **Note:** The public hosted server (`mcp.illinihunt.org`) has been **retired** — a public MCP endpoint without an access gate would expose the code-execution tool. Use local (self-hosted) mode below. The HTTP/streamable transport remains supported for self-hosting behind your own authentication; for a shared institutional deployment, see [deploy/azure/](deploy/azure/).
-
-### Local (Self-Hosted)
-Configure credentials in the MCP server's `.env` file:
-```
-CANVAS_API_TOKEN=your_token_here
-CANVAS_API_URL=https://your-institution.instructure.com/api/v1
-```
-
-Students and educators use the same server but have access to different tools based on Canvas API permissions.
+Do not treat this tool catalog as permission to access Canvas. Use mock responses for offline evaluation. Never request personal tokens in chat.
 
 ### Write access is opt-in
 
@@ -522,7 +517,7 @@ Some Canvas API endpoints have bugs or limitations that prevent certain operatio
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| 401 Unauthorized | Invalid/expired token | Generate new Canvas API token |
+| 401 Unauthorized | Invalid/expired token | Stop. The operator confirms authorization and renews the token through their institution |
 | 403 Forbidden | Insufficient permissions | Check Canvas role permissions |
 | 404 Not Found | Invalid course/assignment ID | Verify IDs exist |
 | 422 Unprocessable | Invalid parameters | Check parameter format |

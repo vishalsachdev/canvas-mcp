@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Canvas MCP - AI-Powered Canvas LMS Integration</title>
-    <meta name="description" content="Bridge AI assistants with Canvas LMS using the Model Context Protocol. Up to 131 MCP tools for students and educators, with optional privacy controls.">
+    <title>Canvas MCP - Independent Project Documentation</title>
+    <meta name="description" content="Independent open-source project. Up to 131 MCP tools for Canvas LMS. Check authorization before connecting. Live setup guidance is paused.">
     <meta name="keywords" content="Canvas LMS, MCP, Model Context Protocol, AI, Education, LMS Integration, Claude, ChatGPT, Cursor, Windsurf">
-    <meta property="og:title" content="Canvas MCP - AI-Powered Canvas LMS Integration">
-    <meta property="og:description" content="Bridge AI assistants with Canvas LMS using MCP. Up to 131 tools for students and educators.">
+    <meta property="og:title" content="Canvas MCP - Independent Project Documentation">
+    <meta property="og:description" content="Independent open-source project. Up to 131 MCP tools for Canvas LMS. Check authorization before connecting. Live setup guidance is paused.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://canvas-mcp.illinihunt.org/">
     <meta property="og:site_name" content="Canvas MCP">
@@ -16,8 +16,8 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@vishalsachdev">
     <meta name="twitter:creator" content="@vishalsachdev">
-    <meta name="twitter:title" content="Canvas MCP - AI-Powered Canvas LMS Integration">
-    <meta name="twitter:description" content="Bridge AI assistants with Canvas LMS using MCP. Up to 131 tools for students and educators. Works with Claude, ChatGPT, Cursor, and more.">
+    <meta name="twitter:title" content="Canvas MCP - Independent Project Documentation">
+    <meta name="twitter:description" content="Independent open-source project. Up to 131 MCP tools for Canvas LMS. Check authorization before connecting. Live setup guidance is paused.">
 
     <!-- Canonical URL -->
     <link rel="canonical" href="https://canvas-mcp.illinihunt.org/">
@@ -28,14 +28,9 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Canvas MCP",
-        "description": "AI-powered Canvas LMS integration with up to 131 MCP tools for students, educators, and developers. Bridge AI assistants like Claude, ChatGPT, and Cursor with Canvas for natural language course management.",
+        "description": "Independent open-source project. Up to 131 MCP tools for Canvas LMS. Check authorization before connecting. Live setup guidance is paused.",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Cross-platform",
-        "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-        },
         "author": {
             "@type": "Person",
             "name": "Vishal Sachdev",
@@ -46,7 +41,6 @@
             "name": "Vishal Sachdev"
         },
         "url": "https://canvas-mcp.illinihunt.org/",
-        "downloadUrl": "https://github.com/vishalsachdev/canvas-mcp",
         "softwareVersion": "1.19.0",
         "license": "https://opensource.org/licenses/MIT",
         "keywords": ["Canvas LMS", "MCP", "Model Context Protocol", "AI Education", "LMS Integration", "Claude", "ChatGPT", "Cursor", "Data Anonymization"]
@@ -1511,6 +1505,19 @@
                 padding: 100px 0;
             }
         }
+
+.access-notice {
+    max-width: 46rem; margin: 1.25rem auto; padding: 1rem 1.25rem;
+    border-left: 4px solid #ffc66b; background: #252432; color: #fff;
+    font-size: 1rem; line-height: 1.55; text-align: left; overflow-wrap: anywhere;
+    scroll-margin-top: 6rem;
+}
+.access-notice strong { display: block; color: #ffda98; margin-bottom: .3rem; }
+.access-notice a { color: #a8e5ff; text-decoration: underline; }
+.mobile-menu-btn.policy-link { color: #174482; font-size: 1rem; text-decoration: underline; white-space: nowrap; }
+@media (max-width: 768px) {
+    .footer-left, .footer-links { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+}
     </style>
 </head>
 <body>
@@ -1526,16 +1533,16 @@
                 <li><a href="#users">For You</a></li>
                 <li><a href="#code">Code API</a></li>
                 <li><a href="#skills">Skills</a></li>
-                <li><a href="#install">Install</a></li>
+                <li><a href="#privacy">Privacy</a></li>
             </ul>
             <div class="nav-cta">
                 <a href="https://github.com/vishalsachdev/canvas-mcp" class="btn btn-secondary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
                     GitHub
                 </a>
-                <a href="#install" class="btn btn-primary"><span>Get Started</span></a>
+                <a href="policy.html" class="btn btn-primary"><span>Access policy</span></a>
             </div>
-            <button class="mobile-menu-btn">☰</button>
+            <a class="mobile-menu-btn policy-link" href="policy.html">Access policy</a>
         </div>
     </nav>
 
@@ -1544,22 +1551,22 @@
         <div class="hero-bg"></div>
         <div class="container">
             <div class="hero-content">
-                <div class="badge">
-                    <span class="badge-dot"></span>
-                    v1.19.0 Now Available
-                </div>
-                <h1>
-                    <span class="gradient-text">AI-Powered</span> Canvas<br>LMS Integration
-                </h1>
-                <p>Bridge AI assistants with Canvas Learning Management System. Up to 131 MCP tools for students, educators, learning designers, and developers. Works with Claude, ChatGPT, Cursor, and more.</p>
+                <h1>Canvas MCP</h1>
+                <aside id="install" class="access-notice" aria-label="Canvas access notice">
+    <strong>Check authorization before connecting to Canvas</strong>
+    We’ve paused setup instructions. If you run your own installation, confirm that Instructure and your institution permit your use. A working token alone is not approval.
+    <a href="policy.html">Access and privacy</a> · <a href="https://www.instructure.com/policies/canvas-api-policy">Instructure API Policy, sections 3(a) and 3(j)</a>
+</aside>
+                <p>Canvas MCP is independent open-source software for connecting AI assistants to Canvas LMS. Live use requires authorization from Instructure and your institution. Up to 131 MCP tools, depending on configuration.</p>
                 <div class="hero-buttons">
-                    <a href="#install" class="btn btn-primary">
-                        <span>🚀 Quick Start</span>
+                    <a href="#code" class="btn btn-primary">
+                        <span>Explore offline examples</span>
                     </a>
                     <a href="https://github.com/vishalsachdev/canvas-mcp" class="btn btn-secondary">
                         View on GitHub
                     </a>
                 </div>
+                <div class="badge">v1.19.0 · Source reference</div>
                 <div class="hero-stats">
                     <div class="stat">
                         <div class="stat-value">131</div>
@@ -1583,8 +1590,8 @@
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// Features</div>
-                <h2 class="section-title">Tools for Everyday Canvas Workflows</h2>
-                <p class="section-desc">Comprehensive tools designed for real educational workflows, from simple queries to complex bulk operations.</p>
+                <h2 class="section-title">Capability reference</h2>
+                <p class="section-desc">Review what the tools can read and change. Availability depends on server settings and Canvas permissions.</p>
             </div>
             <div class="features-grid">
                 <div class="feature-card">
@@ -1599,13 +1606,13 @@
                 </div>
                 <div class="feature-card">
                     <div class="feature-icon green">🔒</div>
-                    <h3>Privacy-First Design</h3>
+                    <h3>Privacy controls and limits</h3>
                     <p>Optional data anonymization can reduce identity data before tool results reach your AI client. Compliance depends on your deployment and institutional policy.</p>
                 </div>
                 <div class="feature-card">
                     <div class="feature-icon orange">📊</div>
                     <h3>Analytics & Insights</h3>
-                    <p>Track student performance, assignment completion rates, peer review analytics, and more with AI-powered analysis.</p>
+                    <p>Tools can summarize student performance, assignment completion and peer review data. A person should verify the output before acting on it.</p>
                 </div>
                 <div class="feature-card">
                     <div class="feature-icon cyan">💬</div>
@@ -1626,8 +1633,8 @@
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// Community</div>
-                <h2 class="section-title">Open Source Impact</h2>
-                <p class="section-desc">Built in the open, adopted by educators worldwide.</p>
+                <h2 class="section-title">Repository activity</h2>
+                <p class="section-desc">These counts describe the code repository, not authorized deployments.</p>
             </div>
             <div class="impact-grid" id="impact-stats">
                 <div class="impact-card">
@@ -1652,14 +1659,14 @@
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// For Everyone</div>
-                <h2 class="section-title">Built for Your Role</h2>
+                <h2 class="section-title">Documentation by role</h2>
                 <p class="section-desc">Canvas MCP includes role-specific workflows for students, educators, and learning designers.</p>
             </div>
             <div class="user-grid">
                 <div class="user-card student">
                     <div class="user-card-icon">👨‍🎓</div>
                     <h3>For Students</h3>
-                    <p>Get AI-powered assistance with your coursework and stay organized throughout the semester.</p>
+                    <p>Tools that read a student’s own assignments, grades and calendar. Use is subject to your institution’s rules, including academic integrity policies.</p>
                     <ul class="user-features">
                         <li>Track upcoming assignments and deadlines</li>
                         <li>Monitor your grades and run what-if scenarios</li>
@@ -1673,7 +1680,7 @@
                 <div class="user-card educator">
                     <div class="user-card-icon">👨‍🏫</div>
                     <h3>For Educators</h3>
-                    <p>Enhance your teaching with powerful tools for course management and student engagement.</p>
+                    <p>Tools for assignments, grading, analytics and discussions. Use requires authorization, and your institution decides which AI services may receive student records.</p>
                     <ul class="user-features">
                         <li>Assignment and grading management</li>
                         <li>Student analytics and tracking</li>
@@ -1686,7 +1693,7 @@
                 <div class="user-card designer">
                     <div class="user-card-icon">🎨</div>
                     <h3>For Learning Designers</h3>
-                    <p>AI-powered course design, quality assurance, and WCAG-oriented accessibility review at scale.</p>
+                    <p>Tools for course structure, quality checks and WCAG-oriented accessibility review.</p>
                     <ul class="user-features">
                         <li>Scaffold courses from specs or templates</li>
                         <li>Pre-semester quality audits</li>
@@ -1713,165 +1720,26 @@
         </div>
     </section>
 
-    <!-- Code Section -->
     <section class="code-section" id="code">
-        <div class="container">
-            <div class="code-grid">
-                <div class="code-content">
-                    <div class="section-label">// Code Execution API</div>
-                    <h2>Bulk Operations,<br>Less Context</h2>
-                    <p>Tool-by-tool workflows can return every submission to the model's context. The code execution API can process items locally and return selected output.</p>
-
-                    <div class="savings-card">
-                        <div class="savings-header">
-                            <span>Bulk Workflow</span>
-                            <span class="savings-badge">Local Processing</span>
-                        </div>
-                        <div class="savings-comparison">
-                            <div class="savings-item old">
-                                <div class="value">Per-item</div>
-                                <div class="label">Model Context</div>
-                            </div>
-                            <div class="savings-arrow">→</div>
-                            <div class="savings-item new">
-                                <div class="value">Summary</div>
-                                <div class="label">Returned</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <a href="bulk-grading.html" class="btn btn-primary"><span>Learn More →</span></a>
-                </div>
-                <div class="code-preview">
-                    <div class="code-header">
-                        <span class="code-dot red"></span>
-                        <span class="code-dot yellow"></span>
-                        <span class="code-dot green"></span>
-                        <span class="code-filename">bulkGrade.ts</span>
-                    </div>
-                    <div class="code-body">
-<pre><span class="code-keyword">import</span> { bulkGrade } <span class="code-keyword">from</span> <span class="code-string">'./canvas/grading'</span>;
-
-<span class="code-keyword">await</span> <span class="code-function">bulkGrade</span>({
-  courseIdentifier: <span class="code-string">"60366"</span>,
-  assignmentId: <span class="code-string">"123"</span>,
-  <span class="code-function">gradingFunction</span>: (submission) => {
-    <span class="code-comment">// Analysis happens locally!</span>
-    <span class="code-keyword">const</span> notebook = submission.attachments
-      ?.find(f => f.filename.endsWith(<span class="code-string">'.ipynb'</span>));
-
-    <span class="code-keyword">if</span> (!notebook) <span class="code-keyword">return null</span>;
-
-    <span class="code-keyword">return</span> {
-      points: <span class="code-number">100</span>,
-      comment: <span class="code-string">"Great work!"</span>
-    };
-  }
-});</pre>
-                    </div>
-                </div>
-            </div>
+        <div class="container section-header">
+            <h2 class="section-title">Offline evaluation</h2>
+            <p class="section-desc">Review the code with synthetic records and mock responses. A dry run may read live data. Do not supply a real token for testing.</p>
+            <a class="btn btn-secondary" href="bulk-grading.html">Read the code API reference</a>
         </div>
     </section>
-
-    <!-- Installation Section -->
-    <section class="installation" id="install">
-        <div class="container">
-            <div class="section-header">
-                <div class="section-label">// Get Started</div>
-                <h2 class="section-title">Get Started</h2>
-                <p class="section-desc">Install Canvas MCP locally so the server and credentials stay in your environment. Tool results are still sent to your configured AI client under that client's data policies.</p>
-            </div>
-
-            <!-- Local Installation -->
-            <div class="install-steps">
-                <div class="install-step">
-                    <div class="step-number">0</div>
-                    <div class="step-content">
-                        <h3>Claude Desktop? Skip the terminal</h3>
-                        <p>Download <code>canvas-mcp.mcpb</code> from the <a href="https://github.com/vishalsachdev/canvas-mcp/releases/latest">latest release</a> and double-click it. It prompts for your Canvas URL and token and runs the server locally. The URL must include <code>/api/v1</code>. No terminal needed. Either way, install the server before adding the <a href="#skills">agent skills</a>: the skills call these tools and do nothing on their own.</p>
-                    </div>
-                </div>
-                <div class="install-step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h3>Other clients: run with uvx</h3>
-                        <p>Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, then add this to your MCP client config. Put your token and Canvas URL in the client's <code>env</code> block. A <code>.env</code> file in the current directory is not loaded for this path. Cursor reads <code>~/.cursor/mcp.json</code> (or project <code>.cursor/mcp.json</code>).</p>
-                        <div class="step-code">
-{<br>
-&nbsp;&nbsp;"mcpServers": {<br>
-&nbsp;&nbsp;&nbsp;&nbsp;"canvas-api": {<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"command": "uvx",<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"args": ["--from", "canvas-mcp", "canvas-mcp-server"],<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"env": {<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"CANVAS_API_TOKEN": "your_token",<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"CANVAS_API_URL": "https://your-institution.instructure.com/api/v1"<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}<br>
-&nbsp;&nbsp;&nbsp;&nbsp;}<br>
-&nbsp;&nbsp;}<br>
-}
-                        </div>
-                    </div>
-                </div>
-                <div class="install-step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h3>Or install from source</h3>
-                        <p>Clone the repository and set up a Python virtual environment if you want to run from a local checkout.</p>
-                        <div class="step-code">
-git clone https://github.com/vishalsachdev/canvas-mcp.git<br>
-cd canvas-mcp<br>
-python3 -m venv .venv && . .venv/bin/activate<br>
-pip install -e .<br>
-cp env.template .env<br>
-# Edit .env with your CANVAS_API_TOKEN and CANVAS_API_URL
-                        </div>
-                    </div>
-                </div>
-                <div class="install-step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h3>Connect a source install to your client</h3>
-                        <p>If you used the source install above, point your client at the virtualenv binary. Most clients read this exact entry and differ only in where the file lives; some use their own schema (Zed nests it under <code>context_servers</code>). <a href="#clients">See supported clients</a> or the <a href="https://github.com/vishalsachdev/canvas-mcp#3-mcp-client-configuration">per-client config blocks and file locations</a> for Claude Desktop, Cursor, Zed, Windsurf, Continue, and others.</p>
-                        <div class="step-code">
-{<br>
-&nbsp;&nbsp;"mcpServers": {<br>
-&nbsp;&nbsp;&nbsp;&nbsp;"canvas-api": {<br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"command": "/path/to/canvas-mcp/.venv/bin/canvas-mcp-server"<br>
-&nbsp;&nbsp;&nbsp;&nbsp;}<br>
-&nbsp;&nbsp;}<br>
-}
-                        </div>
-                    </div>
-                </div>
-                <div class="install-step">
-                    <div class="step-number">4</div>
-                    <div class="step-content">
-                        <h3>Verify and start using</h3>
-                        <p>Test your connection and start interacting with Canvas through your AI assistant. For the uvx path, run <code>uvx --from canvas-mcp canvas-mcp-server --test</code>.</p>
-                        <div class="step-code">
-canvas-mcp-server --test<br>
-# Then restart your MCP client and start chatting!
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- Privacy Section -->
     <section class="privacy" id="privacy">
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// Security</div>
-                <h2 class="section-title">Privacy-First Design</h2>
-                <p class="section-desc">Local deployment and optional anonymization provide privacy controls for FERPA-conscious workflows; your institution remains responsible for its configuration and compliance.</p>
+                <h2 class="section-title">Privacy controls and limits</h2>
+                <p class="section-desc">Tool results may reach an external AI provider even when the server runs locally. Masking is partial and does not establish FERPA compliance.</p>
             </div>
             <div class="privacy-grid">
                 <div class="privacy-card">
                     <div class="privacy-icon">🏠</div>
                     <h3>Local Credentials</h3>
-                    <p>Local mode reads your token from local configuration. Authenticated institutional deployments pass user credentials per request and do not persist them in Canvas MCP.</p>
+                    <p>In local mode the server reads a token from configuration on the operator’s computer and sends it to Canvas with each request. This describes the software. It does not describe a service that this project runs.</p>
                 </div>
                 <div class="privacy-card">
                     <div class="privacy-icon">🔐</div>
@@ -1889,42 +1757,7 @@ canvas-mcp-server --test<br>
                     <p>Canvas MCP does not add product analytics. Canvas, your MCP client, and your AI provider may still retain their own logs.</p>
                 </div>
             </div>
-            <div class="institution-callout">
-                <div>
-                    <h3>🏛️ Deploying for your whole institution?</h3>
-                    <p>The repository has a production-tested Azure deployment guide: campus SSO via Entra ID, per-user Canvas tokens, a FERPA three-tier data model, and copyable CI/CD and config templates.</p>
-                </div>
-                <a class="callout-link" href="https://github.com/vishalsachdev/canvas-mcp/tree/main/deploy/azure" target="_blank" rel="noopener">Institutional Deployment Guide →</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Testimonial Section -->
-    <section class="testimonial">
-        <div class="container">
-            <div class="section-header">
-                <div class="section-label">// Testimonial</div>
-            </div>
-            <div class="testimonial-card">
-                <div class="testimonial-quote">
-                    <svg class="quote-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="40" height="40">
-                        <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/>
-                        <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/>
-                    </svg>
-                    <blockquote>Canvas MCP is the only tool I've found that lets me bridge my institutionally-secured Gemini instance with a local server that keeps my credentials and student materials where they belong: on my own system. It turns a massive administrative burden, like auditing hundreds of due dates, into a 30-second conversation, all while maintaining a zero-trust security posture that would make any IT Director proud.</blockquote>
-                </div>
-                <div class="testimonial-author">
-                    <img src="drew-rozema.jpeg" alt="Drew Rozema" class="testimonial-avatar" width="64" height="64" loading="lazy">
-                    <div class="testimonial-info">
-                        <strong class="testimonial-name">Drew Rozema</strong>
-                        <span class="testimonial-role">Educator &amp; Cybersecurity Strategist</span>
-                        <a href="https://www.linkedin.com/in/drewrozema/" target="_blank" rel="noopener" class="testimonial-linkedin">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-                            LinkedIn
-                        </a>
-                    </div>
-                </div>
-            </div>
+            <a class="callout-link" href="policy.html">Review access requirements and data handling →</a>
         </div>
     </section>
 
@@ -1933,24 +1766,8 @@ canvas-mcp-server --test<br>
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// Agent Skills</div>
-                <h2 class="section-title">Workflow Recipes for 40+ Agents</h2>
-                <p class="section-desc">Pre-built skills that teach AI agents how to use Canvas MCP effectively. They call the MCP tools, so <a href="#install">install the server</a> first. Then install via skills.sh or use as Claude Code slash commands.</p>
-            </div>
-            <div class="skills-install">
-                <div class="skills-install-text">
-                    <h3>Install with skills.sh</h3>
-                    <p>One command to add Canvas workflows to any supported agent.</p>
-                    <div class="skills-install-agents">
-                        <span>Claude Code</span>
-                        <span>Cursor</span>
-                        <span>Codex</span>
-                        <span>OpenCode</span>
-                        <span>Cline</span>
-                        <span>Zed</span>
-                        <span>40+ more</span>
-                    </div>
-                </div>
-                <div class="skills-install-code">npx skills add vishalsachdev/canvas-mcp</div>
+                <h2 class="section-title">Workflow examples</h2>
+                <p class="section-desc">Use these examples with mock data only. They do not authorize live actions.</p>
             </div>
             <div class="skills-grid">
                 <div class="skill-card student">
@@ -1958,7 +1775,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-week-plan</h3>
                     <p>Student weekly planner. Due dates, submission status, grades, and peer reviews across all courses, prioritized by urgency.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "what's due this week"
+                        <strong>Example:</strong> "what's due this week"
                     </div>
                 </div>
                 <div class="skill-card educator">
@@ -1966,7 +1783,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-morning-check</h3>
                     <p>Educator morning dashboard. Submission rates, struggling students, grade distribution, and upcoming deadlines in one view.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "morning check for CS 101"
+                        <strong>Example:</strong> "morning check for CS 101"
                     </div>
                 </div>
                 <div class="skill-card educator">
@@ -1974,7 +1791,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-bulk-grading</h3>
                     <p>Smart grading decision tree. Routes to single, bulk, or code execution based on submission count, with safety-first dry runs.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "grade Assignment 5 using the rubric"
+                        <strong>Example:</strong> "grade Assignment 5 using the rubric"
                     </div>
                 </div>
                 <div class="skill-card educator">
@@ -1982,7 +1799,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-peer-review-manager</h3>
                     <p>Full peer review pipeline. Completion analytics, quality analysis, problematic review flagging, targeted reminders, and reports.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "how are peer reviews going"
+                        <strong>Example:</strong> "how are peer reviews going"
                     </div>
                 </div>
                 <div class="skill-card both">
@@ -1990,7 +1807,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-discussion-facilitator</h3>
                     <p>Discussion forum facilitation. Browse, read, reply, monitor participation, and post, for both students and educators.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "show discussion posts for Topic 3"
+                        <strong>Example:</strong> "show discussion posts for Topic 3"
                     </div>
                 </div>
                 <div class="skill-card designer">
@@ -1998,7 +1815,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-course-qc</h3>
                     <p>Pre-semester quality audit. Checks structure, content, publishing state, and completeness, then generates a prioritized issue report.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "run QC check on CS 101"
+                        <strong>Example:</strong> "run QC check on CS 101"
                     </div>
                 </div>
                 <div class="skill-card designer">
@@ -2006,7 +1823,7 @@ canvas-mcp-server --test<br>
                     <h3>canvas-accessibility-auditor</h3>
                     <p>WCAG-oriented review workflow. Scans content, generates prioritized reports, guides remediation, and verifies fixes.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "audit accessibility for BADM 350"
+                        <strong>Example:</strong> "audit accessibility for BADM 350"
                     </div>
                 </div>
                 <div class="skill-card designer">
@@ -2014,16 +1831,9 @@ canvas-mcp-server --test<br>
                     <h3>canvas-course-builder</h3>
                     <p>Scaffold complete course structures from specs, templates, or by cloning. Creates modules, pages, assignments, and discussions in bulk.</p>
                     <div class="skill-try">
-                        <strong>Try:</strong> "build a 15-week structure for CS 102"
+                        <strong>Example:</strong> "build a 15-week structure for CS 102"
                     </div>
                 </div>
-            </div>
-            <div class="skill-cta">
-                <h3>Want a Custom Skill?</h3>
-                <p>Have a repetitive Canvas workflow you'd like automated? Submit an issue describing your use case!</p>
-                <a href="https://github.com/vishalsachdev/canvas-mcp/issues/new?labels=skill-request&title=[Skill%20Request]%20&body=**Describe%20the%20workflow%20you%20want%20automated:**%0A%0A**Steps%20you%20currently%20take%20manually:**%0A1.%20%0A2.%20%0A3.%20%0A%0A**How%20often%20do%20you%20do%20this?**%0A%0A**Any%20other%20context:**" class="btn btn-primary">
-                    <span>Request a Skill</span>
-                </a>
             </div>
         </div>
     </section>
@@ -2033,7 +1843,7 @@ canvas-mcp-server --test<br>
         <div class="container">
             <div class="section-header">
                 <div class="section-label">// Compatibility</div>
-                <h2 class="section-title">Works with Your Favorite Tools</h2>
+                <h2 class="section-title">Client compatibility</h2>
                 <p class="section-desc">Canvas MCP is designed for MCP-compatible clients; setup details and supported capabilities vary by client.</p>
             </div>
             <div class="clients-grid">
@@ -2077,26 +1887,6 @@ canvas-mcp-server --test<br>
         </div>
     </section>
 
-    <!-- CTA Section -->
-    <section class="cta">
-        <div class="cta-bg"></div>
-        <div class="container">
-            <div class="cta-content">
-                <h2>Ready to Transform Your<br>Canvas Experience?</h2>
-                <p>Join educators and students using AI to make Canvas more powerful and intuitive.</p>
-                <div class="cta-buttons">
-                    <a href="#install" class="btn btn-primary">
-                        <span>🚀 Get Started Now</span>
-                    </a>
-                    <a href="https://github.com/vishalsachdev/canvas-mcp" class="btn btn-secondary">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                        Star on GitHub
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- Footer -->
     <footer>
         <div class="container">
@@ -2110,6 +1900,7 @@ canvas-mcp-server --test<br>
                         <a href="https://github.com/vishalsachdev/canvas-mcp">GitHub</a>
                         <a href="student-guide.html">Student Guide</a>
                         <a href="educator-guide.html">Educator Guide</a>
+                        <a href="policy.html">Access and privacy</a>
                         <a href="https://github.com/vishalsachdev/canvas-mcp/blob/main/LICENSE">MIT License</a>
                     </div>
                 </div>
@@ -2117,6 +1908,7 @@ canvas-mcp-server --test<br>
                     Created by <a href="https://github.com/vishalsachdev">Vishal Sachdev</a>
                 </div>
             </div>
+            <p class="footer-disclaimer" style="margin:24px 0 0;font-size:0.85rem;line-height:1.5;opacity:0.85;">Canvas MCP is an independent open-source project. It is not a product of Instructure, Inc. or the University of Illinois, and neither has endorsed, sponsored or approved it. Canvas is a trademark of Instructure, Inc. Nothing on this site grants or confirms permission to access Canvas. <a href="policy.html">Access and privacy</a>.</p>
         </div>
     </footer>
 
