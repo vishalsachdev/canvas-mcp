@@ -150,7 +150,7 @@ The Canvas MCP Server bridges the gap between AI assistants and Canvas Learning 
 
 This release adds the access notice at the top of this page and pauses live setup instructions. It does not grant or confirm permission to access Canvas.
 
-- Grading tools read the current grade first and refuse to replace it unless told to ([#613](https://github.com/vishalsachdev/canvas-mcp/pull/613)). This changes the default of `bulk_grade_submissions` and `grade_with_rubric`.
+- `bulk_grade_submissions` and `grade_with_rubric` read the current grade first and, by default, do not replace a grade a person entered ([#613](https://github.com/vishalsachdev/canvas-mcp/pull/613)). Exceptions: they still replace some scores that Canvas set itself, such as a missing-work zero, and the TypeScript grading functions do not have this check. See the [changelog](./CHANGELOG.md).
 - New read tools: `list_planner_items`, and the optional `list_course_media` and `get_media_transcript`, which are off by default.
 - Fixes to student grade and submission-status reporting.
 
@@ -161,7 +161,7 @@ Local servers default to read-only. This does not establish permission to access
 <details>
 <summary>Previous releases</summary>
 
-**v1.18.0** — One breaking change in the TypeScript sandbox: the network guard fails closed, so code run by `execute_typescript` can connect only to a host on the sandbox allowlist ([#582](https://github.com/vishalsachdev/canvas-mcp/pull/582)).
+**v1.18.0** — One breaking change in the TypeScript sandbox: the network guard fails closed, so code run by `execute_typescript` is refused a connection to a host that is not on the sandbox allowlist ([#582](https://github.com/vishalsachdev/canvas-mcp/pull/582)). The guard is a JavaScript-level control, not a kernel-level one; see [#157](https://github.com/vishalsachdev/canvas-mcp/issues/157).
 
 **v1.17.0** — Course names resolve in one call and an unmatched course identifier is refused ([#567](https://github.com/vishalsachdev/canvas-mcp/pull/567)); `create_rubric` no longer replaces an attached rubric; a hosted server with an empty Entra allowlist needs an explicit setting ([#563](https://github.com/vishalsachdev/canvas-mcp/pull/563)).
 
