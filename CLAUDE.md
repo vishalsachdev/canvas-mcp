@@ -50,7 +50,7 @@ Codex reads `AGENTS.md`, not this file; its "Developing this server" section poi
 
 ## Hosted Deployment
 - **Paused (Vishal, 2026-12-11)** under the Instructure API Policy; do not restart it without his decision. The project is in maintenance mode: security, dependency and data-safety fixes only; no new tools, hosting guides or sign-in methods.
-- **Azure cost (checked 2026-12-13):** the app and its staging slot are stopped and billed $0.00 for 2026-11-13 to 2026-12-13. The App Service plan is shared with other apps and costs the same without this one. One cost remains: the project's container registry, $5.09 in those 30 days. Resource names and the queries are in `internal/ops-hosted.local.md`.
+- **Azure cost (checked 2026-12-13):** the app and its staging slot are stopped and billed $0.00 for 2026-11-13 to 2026-12-13. The App Service plan is shared with other apps and costs the same without this one. The container registry ($5.09 in those 30 days, a flat fee) also holds the image of another running app, so it stays and is not a cost of this project alone. The paused instance adds no cost. Resource names and the queries are in `internal/ops-hosted.local.md`.
 - A private, Entra-gated Azure instance served Gies course staff. Its URL, app IDs, deploy details and key holders stay out of this repo; they live in the gitignored `internal/ops-hosted.local.md`.
 - HTTP mode: each caller sends `X-Canvas-Token`; `CANVAS_API_TOKEN` must never be set (startup guard); read-only unless `ALLOWED_WRITE_TOOLS` is set.
 - Merging to `main` does not deploy production. It deploys on a `v*` tag or `gh workflow run deploy-prod.yml --ref main`; `staging` deploys on push.
