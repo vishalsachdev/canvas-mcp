@@ -2,16 +2,17 @@
 
 Covers the shared helper and the three tools that use it:
 generate_peer_review_report, extract_peer_review_dataset and
-create_student_anonymization_map. An existing export is replaced, not
-rewritten, and a failed save leaves it untouched. Windows has no permission
-bits and replacing a file that is open there fails, so the mode, symlink and
-open-reader checks are POSIX-only.
+create_student_anonymization_map. On macOS and Linux an existing export is
+replaced, not rewritten, and a failed save leaves it untouched. On Windows the
+helper writes in place with a plain open(path, "w"), so those checks are
+POSIX-only there.
 """
 
 import json
 import os
 import stat
 import sys
+import tempfile
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -24,7 +25,11 @@ from canvas_mcp.tools.peer_review_comments import register_peer_review_comment_t
 from canvas_mcp.tools.peer_reviews import register_peer_review_tools
 
 posix_only = pytest.mark.skipif(
-    sys.platform == "win32", reason="Windows has no POSIX permission bits or O_NOFOLLOW"
+    sys.platform == "win32", reason="Windows writes in place with a plain open()"
+)
+not_root = pytest.mark.skipif(
+    sys.platform != "win32" and os.geteuid() == 0,
+    reason="root can write a read-only file",
 )
 
 
@@ -197,8 +202,7 @@ def _seed_old_export(target) -> None:
 
 
 def _failing_replace(*args, **kwargs):
-    # What Windows raises when another process has the destination open.
-    raise PermissionError(13, "The process cannot access the file")
+    raise PermissionError(13, "Permission denied")
 
 
 def _assert_new_content(case: str, content: str) -> None:
@@ -265,6 +269,69 @@ def test_helper_refuses_symlink_at_final_path(tmp_path):
     assert sorted(os.listdir(tmp_path)) == ["link.txt", "victim.txt"]
 
 
+@posix_only
+@not_root
+def test_helper_refuses_read_only_file(tmp_path):
+    target = tmp_path / "old.txt"
+    target.write_text(OLD_EXPORT, encoding="utf-8")
+    target.chmod(0o400)
+
+    with pytest.raises(PermissionError):
+        with open_private_text_file(target) as f:
+            f.write("new")
+
+    assert target.read_text(encoding="utf-8") == OLD_EXPORT
+    assert _mode(target) == 0o400
+    assert os.listdir(tmp_path) == ["old.txt"]
+
+
+@posix_only
+def test_helper_saves_file_with_longest_allowed_name(tmp_path):
+    # 255 bytes is the usual limit for one file name; the temporary file's
+    # name must not grow with it.
+    target = tmp_path / ("a" * 251 + ".txt")
+    with open_private_text_file(target) as f:
+        f.write("data")
+    assert target.read_text(encoding="utf-8") == "data"
+    assert os.listdir(tmp_path) == [target.name]
+
+
+@posix_only
+def test_helper_keeps_temporary_file_beside_bare_file_name(tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    work.mkdir()
+    elsewhere = tmp_path / "system-temp"
+    elsewhere.mkdir()
+    monkeypatch.chdir(work)
+    monkeypatch.setattr(tempfile, "tempdir", str(elsewhere))
+
+    with open_private_text_file("report.csv") as f:
+        f.write("data")
+        assert len([n for n in os.listdir(work) if n.endswith(".tmp")]) == 1
+        assert os.listdir(elsewhere) == []
+
+    assert (work / "report.csv").read_text(encoding="utf-8") == "data"
+    assert os.listdir(work) == ["report.csv"]
+
+
+def test_helper_writes_in_place_on_windows(tmp_path, monkeypatch):
+    """The Windows path is a plain open(path, "w"): the same file is
+    rewritten, so it keeps the access settings it had."""
+    target = tmp_path / "old.txt"
+    target.write_text(OLD_EXPORT, encoding="utf-8")
+    before = os.stat(target)
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    with open_private_text_file(target) as f:
+        f.write("new")
+
+    after = os.stat(target)
+    assert (after.st_ino, after.st_mode) == (before.st_ino, before.st_mode)
+    assert target.read_text(encoding="utf-8") == "new"
+    assert os.listdir(tmp_path) == ["old.txt"]
+
+
+@posix_only
 def test_helper_error_while_writing_keeps_old_file(tmp_path):
     target = tmp_path / "old.txt"
     target.write_text(OLD_EXPORT, encoding="utf-8")
@@ -278,6 +345,7 @@ def test_helper_error_while_writing_keeps_old_file(tmp_path):
     assert os.listdir(tmp_path) == ["old.txt"]
 
 
+@posix_only
 def test_helper_failed_replace_keeps_old_file(tmp_path, monkeypatch):
     target = tmp_path / "old.txt"
     target.write_text(OLD_EXPORT, encoding="utf-8")
@@ -363,12 +431,12 @@ async def test_export_refuses_symlink_at_final_path(workdir, case):
     assert sorted(os.listdir(target.parent)) == sorted([target.name, "victim.txt"])
 
 
+@posix_only
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", sorted(EXPORTS))
 async def test_export_failed_replace_keeps_old_file(workdir, monkeypatch, case):
-    """On Windows the replace can fail while another program has the old
-    export open: the tool reports its normal error, the old export is
-    untouched and no temporary file is left behind."""
+    """If the final replace fails, the tool reports its normal error, the old
+    export is untouched and no temporary file is left behind."""
     write, rel = EXPORTS[case]
     target = workdir / rel
     _seed_old_export(target)

@@ -1,8 +1,7 @@
 """Owner-only text files for local exports that contain student data."""
 
-import errno
 import os
-import stat
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -18,7 +17,7 @@ def open_private_text_file(
     encoding: str = "utf-8",
     newline: str | None = None,
 ) -> Iterator[TextIO]:
-    """Write ``path`` as a new text file with mode 0o600.
+    """Write ``path`` as a new text file with mode 0o600 (macOS and Linux).
 
     The data goes to a new temporary file in the same folder, created with
     mode 0o600, which then replaces ``path`` (``os.replace``). An existing file
@@ -26,24 +25,35 @@ def open_private_text_file(
     reading the old data. If anything fails, the temporary file is removed,
     ``path`` is left as it was, and the error is raised.
 
-    A symlink at ``path`` is refused (``OSError``), so pass the path before
-    ``Path.resolve()``, which would already have followed it.
+    An existing ``path`` must be writable, and a symlink at ``path`` is
+    refused (``OSError``), so pass the path before ``Path.resolve()``, which
+    would already have followed it.
 
     The mode is the only access setting changed: extra access rules (ACLs) the
-    file inherits from its folder are not removed. Windows has no permission
-    bits, so there the file's access follows the folder, and the replace fails
-    while another program has the old file open.
+    file inherits from its folder are not removed.
+
+    On Windows the file is written in place with a plain ``open(path, "w")``,
+    as before this helper existed: an existing file keeps its access rules, a
+    new file gets the folder's, and a failed save can leave the file partly
+    written.
     """
+    if sys.platform == "win32":
+        with open(path, "w", encoding=encoding, newline=newline) as f:
+            yield f
+        return
+
+    # Opening without O_CREAT or O_TRUNC changes nothing, but fails if the
+    # existing file is not writable or is a symlink (O_NOFOLLOW). O_NONBLOCK
+    # keeps a FIFO without a reader from blocking.
     try:
-        if stat.S_ISLNK(os.lstat(path).st_mode):
-            raise OSError(errno.ELOOP, "Refusing to replace a symlink", os.fspath(path))
+        fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         pass
+    else:
+        os.close(fd)
 
-    folder, name = os.path.split(os.fspath(path))
-    fd, temp_path = tempfile.mkstemp(
-        dir=folder or None, prefix=f".{name}.", suffix=".tmp"
-    )
+    folder = os.path.dirname(os.fspath(path)) or os.curdir
+    fd, temp_path = tempfile.mkstemp(dir=folder, prefix=".canvas-mcp-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline=newline) as f:
             yield f
