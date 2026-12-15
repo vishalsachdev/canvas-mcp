@@ -805,14 +805,14 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Create a group conversation (required for custom subjects)"
+          "description": "Needed for a custom subject. On its own it puts all recipients in one shared conversation where they can see each other; for private messages such as reminders, also set bulk_message=true"
         },
         {
           "name": "bulk_message",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Send individual messages with the same subject to each recipient"
+          "description": "With group_conversation=true, send each recipient a separate message with the same subject instead of one shared conversation"
         },
         {
           "name": "context_code",

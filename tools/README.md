@@ -1717,13 +1717,20 @@ A single `course_*`, `section_*` or `group_*` recipient address can reach many
 people. The preview shows that address, not the people behind it, so make sure
 the educator knows who it covers before they approve.
 
+**Separate or shared messages.** With several recipients,
+`group_conversation=true` on its own puts everyone in one shared conversation,
+where they can see who else received it. For anything private, such as a reminder
+about missing work, keep the messages separate: leave `group_conversation` off,
+or, to set your own subject, use `group_conversation=true` together with
+`bulk_message=true`.
+
 **Parameters:**
 - `course_identifier`: Course code or ID
 - `recipient_ids`: Canvas user IDs (array)
 - `subject`: Message subject (max 255 characters)
 - `body`: Message content
-- `group_conversation` (optional): Create a group conversation (default `false`; required for custom subjects)
-- `bulk_message` (optional): Send individual messages with the same subject to each recipient (default `false`)
+- `group_conversation` (optional): Needed for a custom subject (default `false`). On its own it creates one shared conversation; add `bulk_message=true` to keep messages separate
+- `bulk_message` (optional): With `group_conversation=true`, send each recipient a separate message with the same subject (default `false`)
 - `context_code` (optional): Course context, e.g. `course_60366` (defaults to the resolved course)
 - `mode` (optional): `sync` (default) or `async` (use `async` for more than 100 recipients)
 - `force_new` (optional): Force a new conversation even if one exists (default `false`)
@@ -1732,7 +1739,7 @@ the educator knows who it covers before they approve.
 
 **Example:**
 ```
-"Message students who haven't submitted Assignment 3"
+"Send a separate message to each student who hasn't submitted Assignment 3"
 ```
 
 ---

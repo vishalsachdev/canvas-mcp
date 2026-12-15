@@ -87,7 +87,7 @@ Keep the `pull_request` trigger. Do not switch to a privileged
 secrets. See [GitHub's Dependabot Actions restrictions](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions).
 
 ### closing-keyword-guard.yml
-**Purpose**: Stops a closing keyword (`fixes`, `closes`, `resolves #N`) in a PR body or commit message from closing an issue by accident.
+**Purpose**: Catches a closing keyword (`fixes`, `closes`, `resolves #N`) that would close an issue by accident. On a pull request the check fails before the merge. On a push to `main` GitHub has already closed the issue, so the job only reports it; for direct pushes, the local commit hook is what prevents it.
 
 **Triggers**:
 - Pull requests (opened, edited, reopened, synchronize)

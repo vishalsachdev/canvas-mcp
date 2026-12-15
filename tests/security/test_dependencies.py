@@ -281,13 +281,25 @@ class TestSecurityAdvisories:
         ecosystems = {u["package-ecosystem"] for u in dependabot["updates"]}
         assert {"pip", "npm", "github-actions"} <= ecosystems
 
-        workflow_text = Path(".github/workflows/security-testing.yml").read_text(encoding="utf-8")
-        workflow = yaml.safe_load(workflow_text)
+        workflow = yaml.safe_load(
+            Path(".github/workflows/security-testing.yml").read_text(encoding="utf-8")
+        )
         # PyYAML reads the bare `on:` key as the boolean True.
         triggers = workflow.get("on", workflow.get(True))
         assert triggers.get("schedule"), "the advisory scan no longer runs on a schedule"
-        assert "pip-audit -r requirements-audit.txt" in workflow_text
-        assert "uv export --locked" in workflow_text
+
+        job = workflow["jobs"]["dependency-scan"]
+        assert "if" not in job, "a condition could skip the scheduled scan"
+        commands = [
+            line.strip()
+            for step in job["steps"]
+            if "if" not in step and not step.get("continue-on-error")
+            for line in step.get("run", "").splitlines()
+        ]
+        export = [i for i, c in enumerate(commands) if c.startswith("uv export --locked")]
+        audit = [i for i, c in enumerate(commands) if c.startswith("pip-audit -r requirements-audit.txt")]
+        assert export and audit, "the locked export or the audit no longer runs"
+        assert export[0] < audit[0]
 
 
 if __name__ == "__main__":
