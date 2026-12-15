@@ -8,6 +8,7 @@ from ..core.cache import get_course_code, get_course_id
 from ..core.client import fetch_all_paginated_results, make_canvas_request
 from ..core.credentials import is_http_request_active
 from ..core.csv_safety import csv_safe_cell
+from ..core.private_files import open_private_text_file
 from ..core.untrusted_content import fence_untrusted_inline
 from ..core.validation import validate_params
 
@@ -339,9 +340,10 @@ def register_admin_tools(mcp: FastMCP) -> None:
         if not students:
             return f"No students found for course {course_identifier}."
 
-        # Create local_maps directory if it doesn't exist
+        # Create local_maps directory if it doesn't exist (mode 0o700 when new;
+        # an existing folder keeps its mode)
         maps_dir = Path("local_maps").resolve()
-        maps_dir.mkdir(exist_ok=True)
+        maps_dir.mkdir(mode=0o700, exist_ok=True)
 
         # Generate filename with course identifier
         course_display = await get_course_code(course_id) or str(course_identifier)
@@ -373,7 +375,7 @@ def register_admin_tools(mcp: FastMCP) -> None:
 
         # Write to CSV file
         try:
-            with open(filepath, 'w', newline='', encoding='utf-8') as csvfile:
+            with open_private_text_file(maps_dir / filename, newline='') as csvfile:
                 fieldnames = ["real_name", "real_id", "real_email", "anonymous_id"]
                 writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
 

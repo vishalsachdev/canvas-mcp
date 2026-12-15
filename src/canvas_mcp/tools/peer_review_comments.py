@@ -16,6 +16,7 @@ from ..core.credentials import is_http_request_active
 from ..core.csv_safety import csv_safe_cell, rows_to_csv_string
 from ..core.file_validation import sanitize_filename
 from ..core.peer_review_comments import PeerReviewCommentAnalyzer
+from ..core.private_files import open_private_text_file
 from ..core.untrusted_content import (
     fence_untrusted,
     fence_untrusted_fields,
@@ -196,7 +197,7 @@ def register_peer_review_comment_tools(mcp: FastMCP) -> None:
             return f"Error in identify_problematic_peer_reviews: {str(e)}"
 
     # idempotent_hint=True: the default filename is fixed (peer_reviews_<name>_<id>)
-    # and the write opens with mode "w", so a repeat overwrites the same file and
+    # and the write overwrites an existing file, so a repeat replaces the same file and
     # converges. destructive_hint=True for the same reason: a caller-supplied
     # filename overwrites whatever is there.
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=True))
@@ -271,7 +272,7 @@ def register_peer_review_comment_tools(mcp: FastMCP) -> None:
                     resolved = (exports_dir / output_filename).resolve()
                     if not resolved.is_relative_to(exports_dir):
                         return "Error: Invalid filename - path outside allowed directory"
-                    with open(resolved, 'w', encoding='utf-8') as f:
+                    with open_private_text_file(exports_dir / output_filename) as f:
                         json.dump(comments_data, f, indent=2, ensure_ascii=False)
                     return f"Data exported to {resolved}"
                 else:
@@ -288,7 +289,7 @@ def register_peer_review_comment_tools(mcp: FastMCP) -> None:
                     resolved = (exports_dir / output_filename).resolve()
                     if not resolved.is_relative_to(exports_dir):
                         return "Error: Invalid filename - path outside allowed directory"
-                    with open(resolved, 'w', newline='', encoding='utf-8') as f:
+                    with open_private_text_file(exports_dir / output_filename, newline='') as f:
                         writer = csv.writer(f)
 
                         # Write header
