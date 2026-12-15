@@ -138,7 +138,7 @@ Course management, grading, and analytics. Requires instructor/TA role.
 | `create_course_groups` | Preview a NEW course group set, groups and memberships from CSV (`group_name,description,canvas_user_id`); explicit confirmation token required; rejects duplicate/conflicting rows and existing set names; requires `manage_groups_add`, `manage_groups_manage`, `read_roster` |
 | `resume_course_group_creation` | Preview then confirm remaining work using the prior run's server-issued `run_id`; fresh token and full membership revalidation; reports every detected conflict and refuses all writes. Only recorded created IDs are targets; never moves students or adopts existing groups |
 | `get_content_migration_status` | Poll one migration once and review terminal migration issues |
-| `get_student_analytics` | Individual student performance |
+| `get_student_analytics` | Engagement table for every student in a course (page views, participations, on-time/late/missing), least engaged first |
 | `check_enrollment` | Is a given campus login ID (NetID / uniqname / email-style login — not a display name) enrolled in a course? Returns yes/no only, never the roster. `role` defaults to `student`; pass `role="any"` to ask "in this course at all?". Needs roster-admin rights; without them the answer is INDETERMINATE, never "no". For your OWN enrollment use `get_my_enrollments` |
 | `list_rubrics` | List rubrics in a course |
 | `get_rubric` | View rubric details (by rubric_id or assignment_id) |
@@ -319,7 +319,10 @@ recomputation; when they disagree, trust Canvas and read the caveats it lists.
    → get_assignment_analytics(course_id, assignment_id)
 
 3. "Send reminders to missing students"
-   → send_conversation(course_id, recipients, subject, body)
+   → send_conversation(course_id, recipient_ids, subject, body)
+   Returns a preview and a confirmation token; nothing is sent. Show the
+   preview to the educator, then repeat the call with identical arguments and
+   confirmation_token=token.
 ```
 
 ### Educator: Bulk Grading

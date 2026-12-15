@@ -236,7 +236,7 @@ await bulkGrade({
 2. **Handle errors gracefully** - return `null` to skip problematic submissions
 3. **Provide detailed rubric comments** to help students understand their grades
 4. **Log progress** using `console.log()` to track grading status
-5. **Validate rubric criterion IDs** before grading (use `list_assignment_rubrics`)
+5. **Validate rubric criterion IDs** before grading (use `get_rubric` with `assignment_id`)
 
 ## Common Rubric Criterion ID Patterns
 
@@ -245,13 +245,11 @@ Canvas rubric criterion IDs typically start with underscore:
 - `"criterion_123"` - Alternative format
 - `"8027"` - Without underscore (rare)
 
-To find the correct IDs for your rubric:
+To find the correct IDs for your rubric, call the `get_rubric` MCP tool before
+writing the script, then use those criterion IDs in `bulkGrade`:
 
-```typescript
-// First, discover the rubric structure
-const rubric = await search_canvas_tools("list_assignment_rubrics", "full");
-
-// Then use the correct criterion IDs in bulkGrade
+```
+get_rubric(course_identifier="60366", assignment_id="123")
 ```
 
 ## Troubleshooting
@@ -261,7 +259,7 @@ const rubric = await search_canvas_tools("list_assignment_rubrics", "full");
 - Verify file paths are correct
 
 ### "Criterion ID not found"
-- Use `list_assignment_rubrics` to get correct criterion IDs
+- Use `get_rubric` (with `assignment_id`) to get correct criterion IDs
 - Remember: IDs often start with underscore (`"_8027"`)
 
 ### "Rate limit exceeded"

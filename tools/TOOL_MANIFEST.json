@@ -622,7 +622,7 @@
     {
       "name": "get_student_analytics",
       "category": "educator",
-      "description": "Multi-dimensional student performance analysis",
+      "description": "Per-student engagement analytics for every student in a course: page views, participations, and on-time/late/missing assignment counts, ranked by an engagement score (0-100)",
       "parameters": [
         {
           "name": "course_identifier",
@@ -631,16 +631,38 @@
           "description": "Course code or Canvas ID"
         },
         {
-          "name": "student_id",
-          "type": "string | integer",
+          "name": "include_participation",
+          "type": "boolean",
           "required": false,
-          "description": "Specific student ID (optional, all students if not provided)"
+          "default": true,
+          "description": "Include participation counts"
+        },
+        {
+          "name": "include_assignment_stats",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "description": "Include on-time/late/missing counts"
+        },
+        {
+          "name": "include_access_stats",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "description": "Include page view counts"
+        },
+        {
+          "name": "sort_by",
+          "type": "string",
+          "required": false,
+          "default": "engagement_score",
+          "description": "\"engagement_score\" (ascending, so least engaged first), \"page_views\", \"participations\", or \"name\""
         }
       ],
-      "returns": "Assignment completion, grade trends, risk indicators",
+      "returns": "Table of every student with engagement score, page views, participations, and on-time/late/missing/total assignment counts",
       "examples": [
-        "Show me student performance in BADM 350",
-        "Analyze Student_abc123's progress"
+        "Show me student engagement in BADM 350",
+        "Which students are least engaged in my course?"
       ]
     },
     {
@@ -752,7 +774,7 @@
     {
       "name": "send_conversation",
       "category": "educator",
-      "description": "Send messages to students via Canvas inbox. Exactly one plain numeric user ID sends immediately; multiple recipients or expandable aliases (course_*/group_*) are two-step (preview + confirmation_token, then confirm with identical arguments).",
+      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token, then call again with the token and identical arguments to send.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -761,16 +783,16 @@
           "description": "Course code or Canvas ID"
         },
         {
-          "name": "recipients",
+          "name": "recipient_ids",
           "type": "array",
           "required": true,
-          "description": "Array of user IDs to message"
+          "description": "List of Canvas user IDs to message"
         },
         {
           "name": "subject",
           "type": "string",
           "required": true,
-          "description": "Message subject"
+          "description": "Message subject (max 255 chars)"
         },
         {
           "name": "body",
@@ -779,10 +801,50 @@
           "description": "Message content"
         },
         {
+          "name": "group_conversation",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Create a group conversation (required for custom subjects)"
+        },
+        {
+          "name": "bulk_message",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Send individual messages with the same subject to each recipient"
+        },
+        {
+          "name": "context_code",
+          "type": "string",
+          "required": false,
+          "description": "Course context (e.g., \"course_60366\"); defaults to the resolved course"
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "default": "sync",
+          "description": "\"sync\" or \"async\" (use async for >100 recipients)"
+        },
+        {
+          "name": "force_new",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Force a new conversation even if one exists"
+        },
+        {
+          "name": "attachment_ids",
+          "type": "array",
+          "required": false,
+          "description": "Optional attachment IDs"
+        },
+        {
           "name": "confirmation_token",
           "type": "string",
           "required": false,
-          "description": "Single-use token from the preview call"
+          "description": "Single-use token from the preview call; omit to preview"
         }
       ],
       "returns": "Without a token: a preview plus confirmation_token (nothing sent), for any number of recipients; with a valid token: confirmation of message sent",
@@ -812,6 +874,18 @@
           "type": "string",
           "required": true,
           "description": "Announcement content"
+        },
+        {
+          "name": "delayed_post_at",
+          "type": "string",
+          "required": false,
+          "description": "ISO 8601 datetime to schedule posting; without it the announcement posts immediately"
+        },
+        {
+          "name": "lock_at",
+          "type": "string",
+          "required": false,
+          "description": "ISO 8601 datetime to auto-lock the announcement"
         }
       ],
       "returns": "Confirmation of announcement posted",
@@ -823,7 +897,22 @@
       "name": "list_courses",
       "category": "shared",
       "description": "List all enrolled courses",
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "include_concluded",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Include concluded/past enrollments in the results"
+        },
+        {
+          "name": "include_all",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Include all enrollments instead of only current active ones"
+        }
+      ],
       "returns": "List of courses with IDs, names, and codes",
       "examples": [
         "Show me my courses",

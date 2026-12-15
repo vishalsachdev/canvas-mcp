@@ -48,18 +48,25 @@ gh workflow run create-release.yml -f tag_name=v1.0.7-test
 - PyPI trusted publisher configured
 - Package version in `pyproject.toml` and `src/canvas_mcp/__init__.py` must match the pushed tag; while the workflow doesn't explicitly validate this, a mismatch will cause confusion as the published package version won't match the git tag
 
-## Code Quality Workflows
+## Deployment Workflows
 
-### auto-update-docs.yml
-**Purpose**: Automatically updates documentation when tool files are modified.
+### deploy-prod.yml
+**Purpose**: Builds the container image and deploys it to the hosted production slot.
 
 **Triggers**:
-- Pull requests that modify files in `src/canvas_mcp/tools/` or `src/canvas_mcp/server.py`
+- Tag push matching `v*`
+- Manual workflow dispatch (to ship an unreleased `main`)
 
-**What it does**:
-- Uses Claude Code to review tool changes
-- Updates README.md with new tools or modified signatures
-- Commits documentation updates directly to the PR branch
+Merging to `main` does not deploy production.
+
+### deploy-staging.yml
+**Purpose**: Builds the container image and deploys it to the hosted staging slot.
+
+**Triggers**:
+- Push to the `staging` branch (changes only under `docs/`, `tools/` or in Markdown files are ignored)
+- Manual workflow dispatch
+
+## Code Quality Workflows
 
 ### claude-code-review.yml
 **Purpose**: Automated code review using Claude.
@@ -79,11 +86,14 @@ Keep the `pull_request` trigger. Do not switch to a privileged
 `pull_request_target` workflow that checks out contributor code to obtain
 secrets. See [GitHub's Dependabot Actions restrictions](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions).
 
-### auto-claude-review.yml
-**Purpose**: Lightweight automated code review.
+### closing-keyword-guard.yml
+**Purpose**: Stops a closing keyword (`fixes`, `closes`, `resolves #N`) in a PR body or commit message from closing an issue by accident.
 
 **Triggers**:
-- Pull requests
+- Pull requests (opened, edited, reopened, synchronize)
+- Push to `main`
+
+See the Git Workflow section of `CLAUDE.md` for the allowed forms.
 
 ## Testing Workflows
 
@@ -134,6 +144,22 @@ secrets. See [GitHub's Dependabot Actions restrictions](https://docs.github.com/
 
 **Triggers**:
 - New issues created
+
+### impact-stats.yml
+**Purpose**: Collects GitHub, PyPI and npm statistics, deploys the site to Cloudflare Pages, and commits the updated statistics to `main`.
+
+**Triggers**:
+- Scheduled (Mondays 15:00 UTC)
+- Manual workflow dispatch
+
+### scorecard.yml
+**Purpose**: Runs OSSF Scorecard and publishes the result to the OpenSSF API.
+
+**Triggers**:
+- Push to `main`
+- Branch protection rule changes
+- Scheduled (weekly, Mondays)
+- Manual workflow dispatch
 
 ## Interactive Workflows
 
@@ -189,8 +215,3 @@ To create a new release:
 - Verify version numbers match in all files
 - Check PyPI trusted publisher configuration
 - Ensure all tests pass before tagging
-
-### Documentation not updating
-- Check if `auto-update-docs.yml` workflow ran successfully
-- Review Claude Code action logs for errors
-- Manually update documentation if needed

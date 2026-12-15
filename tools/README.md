@@ -1431,19 +1431,24 @@ students at a time, the most Canvas accepts per request.
 ### Student Analytics
 
 #### `get_student_analytics`
-Multi-dimensional student performance analysis.
+Per-student engagement analytics for every student in a course, from Canvas's
+`/analytics/student_summaries` endpoint. It returns one ranked table for the
+whole course; there is no single-student filter.
 
 **Parameters:**
 - `course_identifier`: Course code or ID
-- `student_id` (optional): Specific student or all students
+- `include_participation` (optional): Include participation counts (default `true`)
+- `include_assignment_stats` (optional): Include on-time/late/missing counts (default `true`)
+- `include_access_stats` (optional): Include page view counts (default `true`)
+- `sort_by` (optional): `engagement_score` (default, ascending, so the least engaged come first), `page_views`, `participations`, or `name`
 
 **Example:**
 ```
-"Show me student performance in BADM 350"
-"Analyze Student_abc123's progress"
+"Show me student engagement in BADM 350"
+"Which students are least engaged in my course?"
 ```
 
-**Returns:** Assignment completion, grade trends, participation, and risk indicators.
+**Returns:** A table of every student with an engagement score (0-100), page views, participations, and on-time/late/missing/total assignment counts.
 
 ---
 
@@ -1708,10 +1713,16 @@ the operator lists it in `ALLOWED_WRITE_TOOLS`.
 
 **Parameters:**
 - `course_identifier`: Course code or ID
-- `recipients`: User IDs (array)
-- `subject`: Message subject
+- `recipient_ids`: Canvas user IDs (array)
+- `subject`: Message subject (max 255 characters)
 - `body`: Message content
-- `confirmation_token` (optional): Token from the preview call
+- `group_conversation` (optional): Create a group conversation (default `false`; required for custom subjects)
+- `bulk_message` (optional): Send individual messages with the same subject to each recipient (default `false`)
+- `context_code` (optional): Course context, e.g. `course_60366` (defaults to the resolved course)
+- `mode` (optional): `sync` (default) or `async` (use `async` for more than 100 recipients)
+- `force_new` (optional): Force a new conversation even if one exists (default `false`)
+- `attachment_ids` (optional): Attachment IDs (array)
+- `confirmation_token` (optional): Token from the preview call; omit to preview
 
 **Example:**
 ```
@@ -1789,6 +1800,8 @@ remove the unintended topic. It never falls back to a discussion post.
 - `course_identifier`: Course code or ID
 - `title`: Announcement title
 - `message`: Announcement content
+- `delayed_post_at` (optional): ISO 8601 datetime to schedule posting; without it the announcement posts immediately
+- `lock_at` (optional): ISO 8601 datetime to auto-lock the announcement
 
 **Example:**
 ```
@@ -2173,6 +2186,10 @@ These tools work for both audiences, providing access to course content and info
 
 #### `list_courses`
 List all enrolled courses.
+
+**Parameters:**
+- `include_concluded` (optional): Include concluded/past enrollments (default `false`)
+- `include_all` (optional): Include all enrollments instead of only current active ones (default `false`)
 
 **Example:**
 ```

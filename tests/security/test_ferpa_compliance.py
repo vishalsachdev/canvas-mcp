@@ -8,8 +8,7 @@ these tests does not establish institutional compliance.
 Test Coverage:
 - TC-1.1: PII Anonymization
 - TC-1.2: Audit Logging
-- TC-1.3: Data Access Controls
-- TC-1.4: Data Retention
+- TC-1.3: Data Retention
 """
 
 import json
@@ -76,11 +75,51 @@ class TestPIIAnonymization:
             # Same student should get same anonymous name
             assert result1["user"]["name"] == result2["user"]["name"]
 
-    def test_no_pii_in_error_messages(self):
-        """TC-1.1.3: Verify PII not leaked in error messages."""
-        # This test would verify error handling doesn't expose PII
-        # Implementation depends on error handling structure
-        pass
+    @pytest.mark.asyncio
+    async def test_no_pii_in_error_messages(self, monkeypatch):
+        """TC-1.1.3: A Canvas error body never reaches the logs or the rendered error.
+
+        Canvas error bodies can echo student records. The client logs and audits
+        only the status code, and format_canvas_error renders only the status.
+        """
+        from types import SimpleNamespace
+
+        import httpx
+
+        from canvas_mcp.core import audit
+        from canvas_mcp.core import client as cm
+        from canvas_mcp.core.untrusted_content import format_canvas_error
+
+        email = "pat.example@school.example"
+        for name in ("http_client", "_http_client_loop_ref",
+                     "_request_semaphore", "_semaphore_loop_ref"):
+            monkeypatch.setattr(cm, name, None)
+        config = SimpleNamespace(
+            canvas_api_url="https://canvas.example/api/v1", canvas_api_token="synthetic",
+            max_concurrent_requests=2, api_timeout=1, log_api_requests=False,
+            enable_data_anonymization=False, anonymization_debug=False,
+        )
+        monkeypatch.setattr("canvas_mcp.core.config.get_config", lambda: config)
+        monkeypatch.setattr(cm, "get_request_credentials", lambda: None)
+        monkeypatch.setattr(cm, "is_http_request_active", lambda: False)
+
+        logged = []
+        monkeypatch.setattr(cm, "log_error", lambda *a, **kw: logged.append((a, kw)))
+        monkeypatch.setattr(audit, "log_data_access", lambda *a, **kw: logged.append((a, kw)))
+
+        def transport(request):
+            return httpx.Response(404, json={"errors": [{"message": f"no user {email}"}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+            with patch.object(cm, "_get_http_client", return_value=client):
+                result = await cm.make_canvas_request("get", "/courses/101/users/202")
+
+        assert "error" in result
+        assert logged, "the error path logged nothing, so the check below is vacuous"
+        assert email not in repr(logged)
+        rendered = format_canvas_error(result["error"])
+        assert rendered == "HTTP error: 404"
+        assert email not in rendered
 
     def test_no_pii_in_logs(self):
         """TC-1.1.4: Verify PII is redacted in log context when redaction is enabled."""
@@ -137,61 +176,70 @@ class TestAuditLogging:
                 cfg_mod._config = old
                 reset_audit_state()
 
-    @pytest.mark.skip(reason="Audit logging not yet implemented")
-    def test_audit_log_integrity(self):
-        """TC-1.2.2: Verify audit log integrity."""
-        # Test that audit logs cannot be tampered with
-        pass
-
-    @pytest.mark.skip(reason="Audit logging not yet implemented")
-    def test_audit_log_retention(self):
-        """TC-1.2.3: Verify audit logs are retained per policy."""
-        pass
-
-
-class TestDataAccessControls:
-    """Test data access control mechanisms."""
-
-    def test_student_tools_self_endpoints_only(self):
-        """TC-2.2.1: Verify student tools only access own data."""
-        # Test that student-specific tools use Canvas "self" endpoints
-        # Would require analyzing tool implementations
-        pass
-
-    def test_educator_permission_required(self):
-        """TC-2.2.2: Verify educator tools require proper permissions."""
-        # Test that educator tools check for instructor/TA role
-        pass
-
 
 class TestDataRetention:
     """Test data retention and cleanup."""
 
-    def test_temporary_files_cleanup(self):
-        """TC-1.3.1: Verify temporary files containing PII are cleaned up."""
-        # Test that temporary files are deleted after use
-        pass
+    @pytest.mark.asyncio
+    async def test_temporary_files_cleanup(self, monkeypatch):
+        """TC-1.3.1: execute_typescript deletes its temp script after the run.
 
-    @pytest.mark.skip(reason="Data retention policy not yet implemented")
-    def test_data_retention_policy(self):
-        """TC-1.3.2: Verify data retention policy is enforced."""
-        pass
+        Bulk-grading scripts can carry student IDs or grades in literals.
+        """
+        from unittest.mock import AsyncMock, MagicMock
+
+        from fastmcp import FastMCP
+
+        from canvas_mcp.core.config import reset_config
+        from canvas_mcp.tools.code_execution import (
+            _SandboxNode,
+            register_code_execution_tools,
+        )
+
+        monkeypatch.setenv("CANVAS_API_TOKEN", "test-token")
+        monkeypatch.setenv("CANVAS_API_URL", "https://canvas.invalid/api/v1")
+        monkeypatch.setenv("ENABLE_TS_SANDBOX", "true")
+        monkeypatch.setenv("TS_SANDBOX_MODE", "local")
+        reset_config()
+        captured = {}
+        mcp = FastMCP("cleanup-test")
+        with patch.object(mcp, "tool", lambda *a, **kw: (lambda fn: captured.setdefault(fn.__name__, fn))):
+            register_code_execution_tools(mcp)
+
+        seen = {}
+
+        async def communicate(input=None):
+            script = next(a for a in spawn.call_args.args if str(a).endswith(".ts"))
+            seen["script"] = script
+            seen["existed_during_run"] = os.path.exists(script)
+            return b"ok\n", b""
+
+        process = MagicMock(communicate=communicate, returncode=0)
+        try:
+            with patch(
+                "canvas_mcp.tools.code_execution._find_sandbox_node",
+                return_value=(_SandboxNode("/usr/bin/node", False), None),
+            ), patch(
+                "canvas_mcp.tools.code_execution.asyncio.create_subprocess_exec",
+                new_callable=AsyncMock, return_value=process,
+            ) as spawn:
+                await captured["execute_typescript"](code="console.log('Student 202: 87');")
+        finally:
+            reset_config()
+
+        assert seen["existed_during_run"]
+        assert not os.path.exists(seen["script"])
 
 
 class TestComplianceFeatures:
     """Test FERPA-related privacy controls."""
 
     def test_anonymization_config_option(self):
-        """Verify anonymization can be enabled via configuration."""
+        """ENABLE_DATA_ANONYMIZATION turns anonymization on (the default) or off."""
         with patch.dict(os.environ, {"ENABLE_DATA_ANONYMIZATION": "true"}):
-            Config()
-            # Verify config reflects anonymization setting
-            # Implementation depends on Config structure
-
-    def test_anonymization_disabled_by_default_for_students(self):
-        """Verify students don't need anonymization (self-endpoints)."""
-        # Students access only their own data, no anonymization needed
-        pass
+            assert Config().enable_data_anonymization is True
+        with patch.dict(os.environ, {"ENABLE_DATA_ANONYMIZATION": "false"}):
+            assert Config().enable_data_anonymization is False
 
 
 if __name__ == "__main__":

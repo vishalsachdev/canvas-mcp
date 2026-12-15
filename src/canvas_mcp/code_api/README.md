@@ -375,4 +375,4 @@ When adding new wrapper functions:
 
 - [Anthropic Blog: Code Execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)
 - [Canvas LMS API Documentation](https://developerdocs.instructure.com/services/canvas)
-- [Canvas MCP Server](../../README.md)
+- [Canvas MCP Server](../../../README.md)
