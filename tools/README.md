@@ -381,8 +381,9 @@ and group events and appointment reservations (deleting a reservation would
 cancel a booking with an instructor).
 #### `send_message`
 Send a new Canvas Inbox message from you to specific people in a course, such as
-your instructor or TA. **Two calls:** the first previews and sends nothing, the
-second (with the token from the preview) sends.
+your instructor or TA. **Two calls:** the first previews and sends nothing; show
+the preview to the student, and only after they approve it make the second call
+(with the token from the preview), which sends.
 
 **Parameters:**
 - `course_identifier` (required): Course code or Canvas ID the message is about
@@ -1705,8 +1706,9 @@ Send messages to students.
 
 **Every send is two-step, including to a single recipient:** call without a
 `confirmation_token` to get a preview (recipients, subject, body, attachments,
-delivery flags) plus a single-use token, then call again with the token and
-identical arguments to send. The token binds the message to the preview; it does
+delivery flags) plus a single-use token. Show the preview to the educator and,
+only after they approve it, call again with the token and identical arguments to
+send. The token binds the message to the preview; it does
 not show that a person approved it, so the client's own tool-approval prompt is
 what puts a human in the loop. On a hosted (HTTP) server this tool exists only if
 the operator lists it in `ALLOWED_WRITE_TOOLS`.
@@ -1738,8 +1740,9 @@ peer-review reminder action. It verifies the course-level `manage_grades`
 permission before preparing or sending a message.
 
 **Two-step by design.** Call it without a `confirmation_token` to get a preview
-(recipients, composed subject and body) plus a single-use token; call again
-with the token and identical arguments to send. The token is void if the
+(recipients, composed subject and body) plus a single-use token. Show the
+preview to the educator and, only after they approve it, call again with the
+token and identical arguments to send. The token is void if the
 composed message changed (e.g. the assignment was renamed).
 
 **Parameters:**
@@ -1761,8 +1764,8 @@ Send customized messages to multiple recipients using templates with per-recipie
 
 **Two-step by design.** Call it without a `confirmation_token` to get a preview
 that renders **every** outbound message plus a single-use token; show the
-preview to the educator, then call again with the token and identical arguments
-to actually send. Rows with invalid or alias user IDs, or that fail to render,
+preview to the educator and, only after they approve it, call again with the
+token and identical arguments to actually send. Rows with invalid or alias user IDs, or that fail to render,
 fail the preview before a token is issued. The token expires after a few
 minutes and is void if any argument changed since the preview. This prevents
 content read from Canvas (e.g. a student-authored message) from silently
@@ -2188,8 +2191,10 @@ These tools work for both audiences, providing access to course content and info
 List all enrolled courses.
 
 **Parameters:**
-- `include_concluded` (optional): Include concluded/past enrollments (default `false`)
-- `include_all` (optional): Include all enrollments instead of only current active ones (default `false`)
+- `include_concluded` (optional): Also return courses Canvas marks `completed`, not only `available` ones (default `false`). On its own it still keeps the active-enrollment filter, so a finished course whose enrollment has ended stays hidden.
+- `include_all` (optional): Drop the active-enrollment filter (and, in the `educator` profile, the teacher-only filter) so inactive and concluded enrollments are listed (default `false`). On its own it still returns only `available` courses.
+
+To list past courses, set both `include_concluded` and `include_all`.
 
 **Example:**
 ```

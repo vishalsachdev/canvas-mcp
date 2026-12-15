@@ -39,8 +39,15 @@ def execute_typescript(monkeypatch: pytest.MonkeyPatch):
     reset_config()
 
 
+_HANGING_SCRIPT_DEADLINE_SEC = 5
+
+
 async def _run_hanging_script(tool, **kwargs):
-    """Run the tool against a process that never finishes. Returns (result, process, audit)."""
+    """Run the tool against a process that never finishes. Returns (result, process, audit).
+
+    The callers expect a one-second production timeout; the outer deadline makes
+    a missing or broken timeout fail the test instead of hanging the suite.
+    """
     import asyncio
     from unittest.mock import AsyncMock, MagicMock
 
@@ -57,7 +64,12 @@ async def _run_hanging_script(tool, **kwargs):
         "canvas_mcp.tools.code_execution.asyncio.create_subprocess_exec",
         new_callable=AsyncMock, return_value=process,
     ), patch("canvas_mcp.core.audit.log_code_execution") as audit:
-        result = await tool(code="while (true) {}", **kwargs)
+        try:
+            result = await asyncio.wait_for(
+                tool(code="while (true) {}", **kwargs), timeout=_HANGING_SCRIPT_DEADLINE_SEC
+            )
+        except TimeoutError:
+            pytest.fail(f"execute_typescript did not time out within {_HANGING_SCRIPT_DEADLINE_SEC} seconds")
     return result, process, audit
 
 

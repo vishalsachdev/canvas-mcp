@@ -11,6 +11,18 @@ async def _get_tool_names(mcp: FastMCP) -> set[str]:
     return {tool.name for tool in await mcp.list_tools()}
 
 
+def _pin_default_profile(monkeypatch) -> None:
+    """Clear the opt-in gates so a developer's environment cannot change the counts.
+
+    conftest.py already pins ACCESSIBILITY_CHECKERS and KALTURA_ENABLED.
+    """
+    from canvas_mcp.core.config import reset_config
+
+    monkeypatch.delenv("EXECUTE_TYPESCRIPT_ENABLED", raising=False)
+    monkeypatch.delenv("STUDENT_WRITE_TOOLS", raising=False)
+    reset_config()
+
+
 STUDENT_ONLY_TOOLS = {
     # Inbox recipient lookup is read-only and always on; its send/reply
     # siblings are STUDENT_WRITE_TOOLS-gated (see test below).
@@ -276,16 +288,18 @@ class TestRoleFiltering:
         assert not STUDENT_MESSAGING_WRITE_TOOLS & await _get_tool_names(educator)
 
     @pytest.mark.asyncio
-    async def test_student_tool_count(self):
+    async def test_student_tool_count(self, monkeypatch):
         """Student role should have 52 tools (no write tools enabled)."""
+        _pin_default_profile(monkeypatch)
         mcp = FastMCP(name="test-student")
         register_all_tools(mcp, role="student")
         tools = await _get_tool_names(mcp)
         assert len(tools) == 52, f"Expected 52 student tools, got {len(tools)}: {sorted(tools)}"
 
     @pytest.mark.asyncio
-    async def test_educator_tool_count(self):
+    async def test_educator_tool_count(self, monkeypatch):
         """Educator role should have 96 tools (no gated tools enabled)."""
+        _pin_default_profile(monkeypatch)
         mcp = FastMCP(name="test-educator")
         register_all_tools(mcp, role="educator")
         tools = await _get_tool_names(mcp)

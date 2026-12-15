@@ -774,7 +774,7 @@
     {
       "name": "send_conversation",
       "category": "educator",
-      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token, then call again with the token and identical arguments to send.",
+      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token; show the preview to the educator and, only after they approve it, call again with the token and identical arguments to send.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -903,14 +903,14 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Include concluded/past enrollments in the results"
+          "description": "Also return courses Canvas marks completed, not only available ones. Alone it keeps the active-enrollment filter; set include_all too to list past courses"
         },
         {
           "name": "include_all",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Include all enrollments instead of only current active ones"
+          "description": "Drop the active-enrollment filter (and the educator profile's teacher-only filter). Alone it still returns only available courses; set include_concluded too to list past courses"
         }
       ],
       "returns": "List of courses with IDs, names, and codes",
@@ -3062,7 +3062,7 @@
     {
       "name": "send_bulk_messages_from_list",
       "category": "educator",
-      "description": "Send customized messages to multiple recipients using templates. Two-step: call without confirmation_token for a preview + token, then call again with the token and identical arguments to send.",
+      "description": "Send customized messages to multiple recipients using templates. Two-step: call without confirmation_token for a preview + token; only after the educator approves the preview, call again with the token and identical arguments to send.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -3145,7 +3145,7 @@
     {
       "name": "send_peer_review_inbox_messages",
       "category": "educator",
-      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; confirm with the token and identical arguments to send.",
+      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; only after the educator approves the preview, confirm with the token and identical arguments to send.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -4699,7 +4699,7 @@
     {
       "name": "send_message",
       "category": "student_write",
-      "description": "Send a new Canvas Inbox message from you to 1-5 specific people in a course. Two-step: preview + confirmation_token, then confirm with identical arguments.",
+      "description": "Send a new Canvas Inbox message from you to 1-5 specific people in a course. Two-step: preview + confirmation_token, then, only after the student approves the preview, confirm with identical arguments.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -4742,7 +4742,7 @@
     {
       "name": "reply_to_conversation",
       "category": "student_write",
-      "description": "Reply to a Canvas Inbox conversation you are already part of. Reaches only the people already in it (at most 5). Two-step: preview + confirmation_token, then confirm.",
+      "description": "Reply to a Canvas Inbox conversation you are already part of. Reaches only the people already in it (at most 5). Two-step: preview + confirmation_token, then, only after the student approves the preview, confirm.",
       "parameters": [
         {
           "name": "conversation_id",
