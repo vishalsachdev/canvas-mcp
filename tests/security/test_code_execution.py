@@ -68,8 +68,10 @@ async def _run_hanging_script(tool, **kwargs):
             result = await asyncio.wait_for(
                 tool(code="while (true) {}", **kwargs), timeout=_HANGING_SCRIPT_DEADLINE_SEC
             )
-        except TimeoutError:
-            pytest.fail(f"execute_typescript did not time out within {_HANGING_SCRIPT_DEADLINE_SEC} seconds")
+        except TimeoutError as exc:
+            raise AssertionError(
+                f"execute_typescript did not time out within {_HANGING_SCRIPT_DEADLINE_SEC} seconds"
+            ) from exc
     return result, process, audit
 
 
