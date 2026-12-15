@@ -7,7 +7,6 @@ and supply chain security.
 Test Coverage:
 - TC-9.1: Known Vulnerability Scan
 - TC-9.2: Outdated Dependencies
-- TC-9.3: License Compliance
 """
 
 import json
@@ -177,25 +176,6 @@ class TestDependencyPinning:
                 "Dependencies should have version constraints"
 
 
-class TestLicenseCompliance:
-    """Test dependency license compliance."""
-
-    @pytest.mark.skip(reason="License checking tool not yet integrated")
-    def test_license_compatibility(self):
-        """TC-9.1.3: Check license compatibility."""
-        # Would use a tool like pip-licenses to check
-        # Verify all dependencies have compatible licenses (MIT, Apache, BSD)
-        # Flag GPL or restrictive licenses
-        pass
-
-    @pytest.mark.skip(reason="License checking tool not yet integrated")
-    def test_no_restrictive_licenses(self):
-        """Verify no GPL or other restrictive licenses."""
-        # Check that no dependencies have restrictive licenses
-        # that would affect Canvas MCP's MIT license
-        pass
-
-
 class TestSupplyChainSecurity:
     """Test supply chain security."""
 
@@ -235,26 +215,28 @@ class TestDependencyIntegrity:
     """Test dependency integrity and verification."""
 
     def test_lockfile_exists(self):
-        """Verify lockfile exists for reproducible builds."""
-        # Check for requirements.txt or poetry.lock or similar
-        lockfiles = [
-            "requirements.txt",
-            "poetry.lock",
-            "Pipfile.lock",
-        ]
+        """uv.lock pins the dependency set for reproducible builds."""
+        lock = tomllib.loads(Path("uv.lock").read_text(encoding="utf-8"))
+        assert any(p["name"] == "canvas-mcp" for p in lock["package"])
+        assert len(lock["package"]) > 1
 
-        # At least one should exist for reproducible builds
-        any(Path(f).exists() for f in lockfiles)
-
-        # Or using pip-tools with requirements.txt
-        # Canvas MCP uses pyproject.toml with pinned versions
-
-    @pytest.mark.skip(reason="Hash checking not yet implemented")
     def test_dependency_hashes(self):
-        """Verify dependencies with cryptographic hashes."""
-        # Would check that dependencies are verified with hashes
-        # Using --require-hashes flag with pip
-        pass
+        """Every registry artifact in uv.lock carries a sha256 hash."""
+        lock = tomllib.loads(Path("uv.lock").read_text(encoding="utf-8"))
+        unhashed = []
+        for package in lock["package"]:
+            if "registry" not in package.get("source", {}):
+                continue
+            artifacts = package.get("wheels", []) + (
+                [package["sdist"]] if "sdist" in package else []
+            )
+            assert artifacts, f"{package['name']} has no locked artifacts"
+            unhashed += [
+                f"{package['name']}: {a.get('url')}"
+                for a in artifacts
+                if not str(a.get("hash", "")).startswith("sha256:")
+            ]
+        assert not unhashed, f"artifacts without a sha256 hash: {unhashed}"
 
 
 class TestDevelopmentDependencies:
@@ -291,12 +273,33 @@ class TestDevelopmentDependencies:
 class TestSecurityAdvisories:
     """Test for security advisories."""
 
-    @pytest.mark.skip(reason="Security advisory monitoring not automated")
     def test_security_advisories_monitored(self):
-        """Verify security advisories are monitored."""
-        # Would check that GitHub Dependabot or similar is enabled
-        # Or that there's a process for monitoring advisories
-        pass
+        """Dependabot watches every ecosystem, and a weekly CI job runs pip-audit."""
+        yaml = pytest.importorskip("yaml")
+
+        dependabot = yaml.safe_load(Path(".github/dependabot.yml").read_text(encoding="utf-8"))
+        ecosystems = {u["package-ecosystem"] for u in dependabot["updates"]}
+        assert {"pip", "npm", "github-actions"} <= ecosystems
+
+        workflow = yaml.safe_load(
+            Path(".github/workflows/security-testing.yml").read_text(encoding="utf-8")
+        )
+        # PyYAML reads the bare `on:` key as the boolean True.
+        triggers = workflow.get("on", workflow.get(True))
+        assert triggers.get("schedule"), "the advisory scan no longer runs on a schedule"
+
+        job = workflow["jobs"]["dependency-scan"]
+        assert "if" not in job, "a condition could skip the scheduled scan"
+        commands = [
+            line.strip()
+            for step in job["steps"]
+            if "if" not in step and not step.get("continue-on-error")
+            for line in step.get("run", "").splitlines()
+        ]
+        export = [i for i, c in enumerate(commands) if c.startswith("uv export --locked")]
+        audit = [i for i, c in enumerate(commands) if c.startswith("pip-audit -r requirements-audit.txt")]
+        assert export and audit, "the locked export or the audit no longer runs"
+        assert export[0] < audit[0]
 
 
 if __name__ == "__main__":

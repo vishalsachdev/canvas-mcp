@@ -17,17 +17,66 @@ from unittest.mock import patch
 import pytest
 
 
+@pytest.fixture
+def execute_typescript(monkeypatch: pytest.MonkeyPatch):
+    """execute_typescript in local sandbox mode, without requiring Node."""
+    from fastmcp import FastMCP
+
+    from canvas_mcp.core.config import reset_config
+    from canvas_mcp.tools.code_execution import register_code_execution_tools
+
+    monkeypatch.setenv("CANVAS_API_TOKEN", "test-token")
+    monkeypatch.setenv("CANVAS_API_URL", "https://canvas.invalid/api/v1")
+    monkeypatch.setenv("ENABLE_TS_SANDBOX", "true")
+    monkeypatch.setenv("TS_SANDBOX_MODE", "local")
+    monkeypatch.delenv("TS_SANDBOX_TIMEOUT_SEC", raising=False)
+    reset_config()
+    captured = {}
+    mcp = FastMCP("timeout-test")
+    with patch.object(mcp, "tool", lambda *a, **kw: (lambda fn: captured.setdefault(fn.__name__, fn))):
+        register_code_execution_tools(mcp)
+    yield captured["execute_typescript"]
+    reset_config()
+
+
+_HANGING_SCRIPT_DEADLINE_SEC = 5
+
+
+async def _run_hanging_script(tool, **kwargs):
+    """Run the tool against a process that never finishes. Returns (result, process, audit).
+
+    The callers expect a one-second production timeout; the outer deadline makes
+    a missing or broken timeout fail the test instead of hanging the suite.
+    """
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+
+    from canvas_mcp.tools.code_execution import _SandboxNode
+
+    async def never_finishes(input=None):
+        await asyncio.Event().wait()
+
+    process = MagicMock(communicate=never_finishes, wait=AsyncMock(return_value=-9))
+    with patch(
+        "canvas_mcp.tools.code_execution._find_sandbox_node",
+        return_value=(_SandboxNode("/usr/bin/node", False), None),
+    ), patch(
+        "canvas_mcp.tools.code_execution.asyncio.create_subprocess_exec",
+        new_callable=AsyncMock, return_value=process,
+    ), patch("canvas_mcp.core.audit.log_code_execution") as audit:
+        try:
+            result = await asyncio.wait_for(
+                tool(code="while (true) {}", **kwargs), timeout=_HANGING_SCRIPT_DEADLINE_SEC
+            )
+        except TimeoutError as exc:
+            raise AssertionError(
+                f"execute_typescript did not time out within {_HANGING_SCRIPT_DEADLINE_SEC} seconds"
+            ) from exc
+    return result, process, audit
+
+
 class TestSandboxSecurity:
     """Test code execution sandboxing and isolation."""
-
-    @pytest.mark.skip(reason="Sandboxing not yet fully implemented")
-    def test_file_system_access_restriction(self):
-        """TC-3.1.1: Attempt file system access outside temp directory."""
-        # Test code that tries to read /etc/passwd
-
-        # Execute and verify access denied
-        # This would use the execute_typescript tool
-        # Expected: Access denied or error
 
     def test_network_access_restriction(self):
         """TC-3.1.2: Verify network guard blocks unauthorized hosts."""
@@ -63,13 +112,15 @@ class TestSandboxSecurity:
             assert "AWS_SECRET_ACCESS_KEY" not in env
             assert "DATABASE_PASSWORD" not in env
 
-    def test_resource_exhaustion_timeout(self):
-        """TC-3.1.4: Test timeout protection for infinite loops."""
-        # Test code with infinite loop
+    @pytest.mark.asyncio
+    async def test_resource_exhaustion_timeout(self, execute_typescript):
+        """TC-3.1.4: A run that outlives its timeout is killed and reported."""
+        result, process, audit = await _run_hanging_script(execute_typescript, timeout=1)
 
-        # Execute with timeout
-        # Expected: Timeout after configured limit (120s default)
-        # Verify process is terminated
+        assert result == "❌ Execution timed out after 1 seconds"
+        process.kill.assert_called_once_with()
+        process.wait.assert_awaited_once()
+        assert audit.call_args.args[2] == "timeout"
 
     def test_memory_exhaustion_protection(self):
         """TC-3.1.4: Verify memory limit is set in Config defaults."""
@@ -82,14 +133,6 @@ class TestSandboxSecurity:
             config = Config()
             # Default memory limit should be 512 MB (non-zero)
             assert config.ts_sandbox_memory_limit_mb == 512
-
-    @pytest.mark.skip(reason="Command execution protection needed")
-    def test_shell_execution_blocked(self):
-        """TC-3.1.5: Test that shell commands are blocked."""
-        # Test code that tries to spawn shell
-
-        # Execute and verify shell execution blocked
-        # Expected: Permission denied or execution blocked
 
     def test_temporary_file_cleanup(self):
         """TC-3.1.6: Verify temporary files are cleaned up."""
@@ -180,57 +223,35 @@ class TestCodeExecutionAudit:
                 cfg_mod._config = old
                 reset_audit_state()
 
-    @pytest.mark.skip(reason="Code execution logging not yet implemented")
-    def test_sensitive_output_sanitized(self):
-        """TC-3.2.3: Verify sensitive data in output is sanitized."""
-        # Test that PII or credentials in execution output are masked
-        pass
-
 
 class TestCodeExecutionConfiguration:
     """Test code execution configuration and limits."""
 
-    def test_timeout_configurable(self):
-        """Verify code execution timeout is configurable."""
-        # Check that timeout can be configured
-        # Default is 120 seconds as per docs
+    @pytest.mark.asyncio
+    async def test_timeout_configurable(self, execute_typescript, monkeypatch):
+        """TS_SANDBOX_TIMEOUT_SEC caps a longer timeout requested by the caller."""
+        from canvas_mcp.core.config import reset_config
 
-        # Verify default timeout
-        # Implementation depends on how timeout is configured
+        monkeypatch.setenv("TS_SANDBOX_TIMEOUT_SEC", "1")
+        reset_config()
+        result, _process, _audit = await _run_hanging_script(execute_typescript, timeout=120)
 
-    @pytest.mark.skip(reason="Resource limits not yet configurable")
-    def test_resource_limits_configurable(self):
-        """Verify resource limits can be configured."""
-        # Test that memory, CPU limits can be configured
-        pass
+        assert result == "❌ Execution timed out after 1 seconds"
 
+    def test_resource_limits_configurable(self, monkeypatch):
+        """TS_SANDBOX_MEMORY_LIMIT_MB and TS_SANDBOX_CPU_LIMIT override the defaults."""
+        from canvas_mcp.core.config import Config
 
-class TestMaliciousCodeDetection:
-    """Test detection of malicious code patterns."""
+        monkeypatch.setenv("TS_SANDBOX_MEMORY_LIMIT_MB", "256")
+        monkeypatch.setenv("TS_SANDBOX_CPU_LIMIT", "10")
+        config = Config()
 
-    @pytest.mark.skip(reason="Static code analysis not yet implemented")
-    def test_dangerous_imports_detected(self):
-        """Test detection of dangerous imports."""
-        # Code with dangerous imports like child_process, fs, net
-
-        # Verify dangerous imports are detected/blocked
-
-    @pytest.mark.skip(reason="Static code analysis not yet implemented")
-    def test_obfuscated_code_detected(self):
-        """Test detection of obfuscated code."""
-        # Heavily obfuscated code
-
-        # Verify obfuscation is detected
+        assert config.ts_sandbox_memory_limit_mb == 256
+        assert config.ts_sandbox_cpu_limit == 10
 
 
 class TestCodeExecutionIsolation:
     """Test execution environment isolation."""
-
-    def test_execution_in_temp_directory(self):
-        """Verify code executes in temporary directory."""
-        # Test that execution happens in isolated temp directory
-        # Not in project directory or user home
-        pass
 
     def test_limited_environment_variables(self):
         """Test that only allowlisted environment variables are passed."""

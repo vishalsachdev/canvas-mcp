@@ -213,10 +213,11 @@ class TestTypeCoercion:
             validate_parameter("id", "not_a_number", int)
 
     def test_string_to_list_coercion(self):
-        """Test string to list conversion."""
-        # Comma-separated string to list
-        # Implementation depends on validation logic
-        pass
+        """A string for a list[str] parameter becomes a list (JSON or comma-separated)."""
+        assert validate_parameter("ids", "101, 202", list[str]) == ["101", "202"]
+        assert validate_parameter("ids", '["101", "202"]', list[str]) == ["101", "202"]
+        with pytest.raises(ValueError):
+            validate_parameter("ids", 101, list[str])
 
     def test_type_confusion_prevention(self):
         """Test prevention of type confusion attacks."""

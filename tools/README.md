@@ -381,8 +381,9 @@ and group events and appointment reservations (deleting a reservation would
 cancel a booking with an instructor).
 #### `send_message`
 Send a new Canvas Inbox message from you to specific people in a course, such as
-your instructor or TA. **Two calls:** the first previews and sends nothing, the
-second (with the token from the preview) sends.
+your instructor or TA. **Two calls:** the first previews and sends nothing; show
+the preview to the student, and only after they approve it make the second call
+(with the token from the preview), which sends.
 
 **Parameters:**
 - `course_identifier` (required): Course code or Canvas ID the message is about
@@ -1431,19 +1432,24 @@ students at a time, the most Canvas accepts per request.
 ### Student Analytics
 
 #### `get_student_analytics`
-Multi-dimensional student performance analysis.
+Per-student engagement analytics for every student in a course, from Canvas's
+`/analytics/student_summaries` endpoint. It returns one ranked table for the
+whole course; there is no single-student filter.
 
 **Parameters:**
 - `course_identifier`: Course code or ID
-- `student_id` (optional): Specific student or all students
+- `include_participation` (optional): Include participation counts (default `true`)
+- `include_assignment_stats` (optional): Include on-time/late/missing counts (default `true`)
+- `include_access_stats` (optional): Include page view counts (default `true`)
+- `sort_by` (optional): `engagement_score` (default, ascending, so the least engaged come first), `page_views`, `participations`, or `name`
 
 **Example:**
 ```
-"Show me student performance in BADM 350"
-"Analyze Student_abc123's progress"
+"Show me student engagement in BADM 350"
+"Which students are least engaged in my course?"
 ```
 
-**Returns:** Assignment completion, grade trends, participation, and risk indicators.
+**Returns:** A table of every student with an engagement score (0-100), page views, participations, and on-time/late/missing/total assignment counts.
 
 ---
 
@@ -1700,22 +1706,40 @@ Send messages to students.
 
 **Every send is two-step, including to a single recipient:** call without a
 `confirmation_token` to get a preview (recipients, subject, body, attachments,
-delivery flags) plus a single-use token, then call again with the token and
-identical arguments to send. The token binds the message to the preview; it does
+delivery flags) plus a single-use token. Show the preview to the educator and,
+only after they approve it, call again with the token and identical arguments to
+send. The token binds the message to the preview; it does
 not show that a person approved it, so the client's own tool-approval prompt is
 what puts a human in the loop. On a hosted (HTTP) server this tool exists only if
 the operator lists it in `ALLOWED_WRITE_TOOLS`.
 
+A single `course_*`, `section_*` or `group_*` recipient address can reach many
+people. The preview shows that address, not the people behind it, so make sure
+the educator knows who it covers before they approve.
+
+**Separate or shared messages.** With several recipients,
+`group_conversation=true` on its own puts everyone in one shared conversation,
+where they can see who else received it. For anything private, such as a reminder
+about missing work, keep the messages separate: leave `group_conversation` off,
+or, to set your own subject, use `group_conversation=true` together with
+`bulk_message=true`.
+
 **Parameters:**
 - `course_identifier`: Course code or ID
-- `recipients`: User IDs (array)
-- `subject`: Message subject
+- `recipient_ids`: Canvas user IDs (array)
+- `subject`: Message subject (max 255 characters)
 - `body`: Message content
-- `confirmation_token` (optional): Token from the preview call
+- `group_conversation` (optional): Needed for a custom subject (default `false`). On its own it creates one shared conversation; add `bulk_message=true` to keep messages separate
+- `bulk_message` (optional): With `group_conversation=true`, send each recipient a separate message with the same subject (default `false`)
+- `context_code` (optional): Course context, e.g. `course_60366` (defaults to the resolved course)
+- `mode` (optional): `sync` (default) or `async` (use `async` for more than 100 recipients)
+- `force_new` (optional): Force a new conversation even if one exists (default `false`)
+- `attachment_ids` (optional): Attachment IDs (array)
+- `confirmation_token` (optional): Token from the preview call; omit to preview
 
 **Example:**
 ```
-"Message students who haven't submitted Assignment 3"
+"Send a separate message to each student who hasn't submitted Assignment 3"
 ```
 
 ---
@@ -1727,9 +1751,12 @@ peer-review reminder action. It verifies the course-level `manage_grades`
 permission before preparing or sending a message.
 
 **Two-step by design.** Call it without a `confirmation_token` to get a preview
-(recipients, composed subject and body) plus a single-use token; call again
-with the token and identical arguments to send. The token is void if the
-composed message changed (e.g. the assignment was renamed).
+(recipients, composed subject and body) plus a single-use token. Show the
+preview to the educator and, only after they approve it, call again with the
+token and identical arguments to send. The token is void if the
+composed message changed (e.g. the assignment was renamed). As with
+`send_conversation`, a `course_*`, `section_*` or `group_*` address in
+`recipient_ids` can reach many people, and the preview shows only the address.
 
 **Parameters:**
 - `course_identifier`: Course code or ID
@@ -1750,8 +1777,8 @@ Send customized messages to multiple recipients using templates with per-recipie
 
 **Two-step by design.** Call it without a `confirmation_token` to get a preview
 that renders **every** outbound message plus a single-use token; show the
-preview to the educator, then call again with the token and identical arguments
-to actually send. Rows with invalid or alias user IDs, or that fail to render,
+preview to the educator and, only after they approve it, call again with the
+token and identical arguments to actually send. Rows with invalid or alias user IDs, or that fail to render,
 fail the preview before a token is issued. The token expires after a few
 minutes and is void if any argument changed since the preview. This prevents
 content read from Canvas (e.g. a student-authored message) from silently
@@ -1789,6 +1816,8 @@ remove the unintended topic. It never falls back to a discussion post.
 - `course_identifier`: Course code or ID
 - `title`: Announcement title
 - `message`: Announcement content
+- `delayed_post_at` (optional): ISO 8601 datetime to schedule posting; without it the announcement posts immediately
+- `lock_at` (optional): ISO 8601 datetime to auto-lock the announcement
 
 **Example:**
 ```
@@ -2173,6 +2202,12 @@ These tools work for both audiences, providing access to course content and info
 
 #### `list_courses`
 List all enrolled courses.
+
+**Parameters:**
+- `include_concluded` (optional): Also return courses Canvas marks `completed`, not only `available` ones (default `false`). On its own it still keeps the active-enrollment filter, so a finished course whose enrollment has ended stays hidden.
+- `include_all` (optional): Drop the active-enrollment filter (and, in the `educator` profile, the teacher-only filter) so inactive and concluded enrollments are listed (default `false`). On its own it still returns only `available` courses.
+
+To list past courses, set both `include_concluded` and `include_all`.
 
 **Example:**
 ```

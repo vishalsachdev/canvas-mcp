@@ -1,12 +1,11 @@
 """
 Authentication and Authorization Security Tests
 
-Tests for API token security, MCP client authentication,
-and authorization mechanisms.
+Tests for API token security, session settings and secrets handling.
+MCP client authentication is tested in tests/test_http_transport.py.
 
 Test Coverage:
 - TC-2.1: API Token Security
-- TC-2.2: Authorization Controls
 """
 
 import os
@@ -157,46 +156,17 @@ class TestAPITokenSecurity:
                         pytest.fail(f"Potential hardcoded token in {py_file}: {line.strip()}")
 
 
-class TestAuthorizationControls:
-    """Test authorization and access control mechanisms."""
-
-    def test_student_self_endpoints(self):
-        """TC-2.2.1: Verify student tools only access own data."""
-        # This would verify that student tools use Canvas "self" endpoints
-        # Requires analyzing the API calls made by student tools
-        pass
-
-    @pytest.mark.skip(reason="Requires test Canvas accounts with different roles")
-    def test_educator_permission_check(self):
-        """TC-2.2.2: Verify educator tools require proper permissions."""
-        # Test that educator tools check for instructor/TA role
-        # Requires test accounts with different permission levels
-        pass
-
-    @pytest.mark.skip(reason="MCP client authentication not yet implemented")
-    def test_mcp_client_authentication(self):
-        """TC-2.2.3: Verify MCP client authentication."""
-        # Test that only authenticated MCP clients can connect
-        pass
-
-
 class TestSessionManagement:
     """Test session and connection security."""
 
-    def test_connection_timeout_configured(self):
-        """Verify connection timeout is configured."""
+    def test_connection_timeout_configured(self, monkeypatch):
+        """API_TIMEOUT sets the Canvas request timeout; the default is 30 seconds."""
         from canvas_mcp.core.config import Config
 
-        Config()
-        # Verify timeout is set to reasonable value
-        # Default should be 30 seconds as per env.template
-
-    def test_https_enforcement(self):
-        """TC-7.1.1: Verify HTTPS enforcement."""
-        # Test that HTTP URLs are upgraded to HTTPS
-
-        # This test would verify HTTPS is used
-        # Implementation depends on client structure
+        monkeypatch.delenv("API_TIMEOUT", raising=False)
+        assert Config().api_timeout == 30
+        monkeypatch.setenv("API_TIMEOUT", "7")
+        assert Config().api_timeout == 7
 
 
 class TestSecretsInVersionControl:

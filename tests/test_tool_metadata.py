@@ -327,6 +327,47 @@ async def test_tool_manifest_matches_registry_exactly():
 
 
 @pytest.mark.asyncio
+async def test_tool_manifest_parameters_match_registry():
+    """Every manifest entry must list exactly the registered parameters.
+
+    Matching tool names alone let send_conversation document a ``recipients``
+    parameter that does not exist (the real one is ``recipient_ids``). Compare
+    each tool's parameter names and required flags with the live input schema.
+    """
+    manifest_path = Path(__file__).parent.parent / "tools" / "TOOL_MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    documented = {
+        t["name"]: {p["name"]: bool(p.get("required", False)) for p in t["parameters"]}
+        for t in manifest["tools"]
+    }
+
+    tools = await _registry().list_tools()
+    assert tools, "no tools registered — the comparison would vacuously pass"
+
+    mismatches = []
+    for tool in sorted(tools, key=lambda t: t.name):
+        schema = tool.parameters
+        required = set(schema.get("required", []))
+        live = {name: name in required for name in schema.get("properties", {})}
+        doc = documented.get(tool.name)
+        if doc is None:
+            continue  # reported by test_tool_manifest_matches_registry_exactly
+        if doc != live:
+            mismatches.append(
+                f"{tool.name}:\n"
+                f"    missing from manifest: {sorted(live.keys() - doc.keys())}\n"
+                f"    not a real parameter:  {sorted(doc.keys() - live.keys())}\n"
+                f"    required flag differs: "
+                f"{sorted(n for n in live.keys() & doc.keys() if live[n] != doc[n])}"
+            )
+
+    assert not mismatches, (
+        "tools/TOOL_MANIFEST.json parameters disagree with the live registry:\n  "
+        + "\n  ".join(mismatches)
+    )
+
+
+@pytest.mark.asyncio
 async def test_list_courses_boolean_parameters_have_descriptions():
     async with Client(_registry()) as client:
         tools = {tool.name: tool for tool in await client.list_tools()}

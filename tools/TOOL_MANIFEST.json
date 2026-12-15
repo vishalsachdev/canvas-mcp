@@ -622,7 +622,7 @@
     {
       "name": "get_student_analytics",
       "category": "educator",
-      "description": "Multi-dimensional student performance analysis",
+      "description": "Per-student engagement analytics for every student in a course: page views, participations, and on-time/late/missing assignment counts, ranked by an engagement score (0-100)",
       "parameters": [
         {
           "name": "course_identifier",
@@ -631,16 +631,38 @@
           "description": "Course code or Canvas ID"
         },
         {
-          "name": "student_id",
-          "type": "string | integer",
+          "name": "include_participation",
+          "type": "boolean",
           "required": false,
-          "description": "Specific student ID (optional, all students if not provided)"
+          "default": true,
+          "description": "Include participation counts"
+        },
+        {
+          "name": "include_assignment_stats",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "description": "Include on-time/late/missing counts"
+        },
+        {
+          "name": "include_access_stats",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "description": "Include page view counts"
+        },
+        {
+          "name": "sort_by",
+          "type": "string",
+          "required": false,
+          "default": "engagement_score",
+          "description": "\"engagement_score\" (ascending, so least engaged first), \"page_views\", \"participations\", or \"name\""
         }
       ],
-      "returns": "Assignment completion, grade trends, risk indicators",
+      "returns": "Table of every student with engagement score, page views, participations, and on-time/late/missing/total assignment counts",
       "examples": [
-        "Show me student performance in BADM 350",
-        "Analyze Student_abc123's progress"
+        "Show me student engagement in BADM 350",
+        "Which students are least engaged in my course?"
       ]
     },
     {
@@ -752,7 +774,7 @@
     {
       "name": "send_conversation",
       "category": "educator",
-      "description": "Send messages to students via Canvas inbox. Exactly one plain numeric user ID sends immediately; multiple recipients or expandable aliases (course_*/group_*) are two-step (preview + confirmation_token, then confirm with identical arguments).",
+      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token; show the preview to the educator and, only after they approve it, call again with the token and identical arguments to send. A single course_*, section_* or group_* recipient address can reach many people, and the preview shows that address, not the people behind it.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -761,16 +783,16 @@
           "description": "Course code or Canvas ID"
         },
         {
-          "name": "recipients",
+          "name": "recipient_ids",
           "type": "array",
           "required": true,
-          "description": "Array of user IDs to message"
+          "description": "List of Canvas user IDs to message"
         },
         {
           "name": "subject",
           "type": "string",
           "required": true,
-          "description": "Message subject"
+          "description": "Message subject (max 255 chars)"
         },
         {
           "name": "body",
@@ -779,10 +801,50 @@
           "description": "Message content"
         },
         {
+          "name": "group_conversation",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Needed for a custom subject. On its own it puts all recipients in one shared conversation where they can see each other; for private messages such as reminders, also set bulk_message=true"
+        },
+        {
+          "name": "bulk_message",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "With group_conversation=true, send each recipient a separate message with the same subject instead of one shared conversation"
+        },
+        {
+          "name": "context_code",
+          "type": "string",
+          "required": false,
+          "description": "Course context (e.g., \"course_60366\"); defaults to the resolved course"
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "default": "sync",
+          "description": "\"sync\" or \"async\" (use async for >100 recipients)"
+        },
+        {
+          "name": "force_new",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Force a new conversation even if one exists"
+        },
+        {
+          "name": "attachment_ids",
+          "type": "array",
+          "required": false,
+          "description": "Optional attachment IDs"
+        },
+        {
           "name": "confirmation_token",
           "type": "string",
           "required": false,
-          "description": "Single-use token from the preview call"
+          "description": "Single-use token from the preview call; omit to preview"
         }
       ],
       "returns": "Without a token: a preview plus confirmation_token (nothing sent), for any number of recipients; with a valid token: confirmation of message sent",
@@ -812,6 +874,18 @@
           "type": "string",
           "required": true,
           "description": "Announcement content"
+        },
+        {
+          "name": "delayed_post_at",
+          "type": "string",
+          "required": false,
+          "description": "ISO 8601 datetime to schedule posting; without it the announcement posts immediately"
+        },
+        {
+          "name": "lock_at",
+          "type": "string",
+          "required": false,
+          "description": "ISO 8601 datetime to auto-lock the announcement"
         }
       ],
       "returns": "Confirmation of announcement posted",
@@ -823,7 +897,22 @@
       "name": "list_courses",
       "category": "shared",
       "description": "List all enrolled courses",
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "include_concluded",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Also return courses Canvas marks completed, not only available ones. Alone it keeps the active-enrollment filter; set include_all too to list past courses"
+        },
+        {
+          "name": "include_all",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Drop the active-enrollment filter (and the educator profile's teacher-only filter). Alone it still returns only available courses; set include_concluded too to list past courses"
+        }
+      ],
       "returns": "List of courses with IDs, names, and codes",
       "examples": [
         "Show me my courses",
@@ -2973,7 +3062,7 @@
     {
       "name": "send_bulk_messages_from_list",
       "category": "educator",
-      "description": "Send customized messages to multiple recipients using templates. Two-step: call without confirmation_token for a preview + token, then call again with the token and identical arguments to send.",
+      "description": "Send customized messages to multiple recipients using templates. Two-step: call without confirmation_token for a preview + token; only after the educator approves the preview, call again with the token and identical arguments to send.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -3056,7 +3145,7 @@
     {
       "name": "send_peer_review_inbox_messages",
       "category": "educator",
-      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; confirm with the token and identical arguments to send.",
+      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; only after the educator approves the preview, confirm with the token and identical arguments to send. A single course_*, section_* or group_* recipient address can reach many people, and the preview shows that address, not the people behind it.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -4610,7 +4699,7 @@
     {
       "name": "send_message",
       "category": "student_write",
-      "description": "Send a new Canvas Inbox message from you to 1-5 specific people in a course. Two-step: preview + confirmation_token, then confirm with identical arguments.",
+      "description": "Send a new Canvas Inbox message from you to 1-5 specific people in a course. Two-step: preview + confirmation_token, then, only after the student approves the preview, confirm with identical arguments.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -4653,7 +4742,7 @@
     {
       "name": "reply_to_conversation",
       "category": "student_write",
-      "description": "Reply to a Canvas Inbox conversation you are already part of. Reaches only the people already in it (at most 5). Two-step: preview + confirmation_token, then confirm.",
+      "description": "Reply to a Canvas Inbox conversation you are already part of. Reaches only the people already in it (at most 5). Two-step: preview + confirmation_token, then, only after the student approves the preview, confirm.",
       "parameters": [
         {
           "name": "conversation_id",
