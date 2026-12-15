@@ -43,3 +43,7 @@ Vishal picks a direction before any code change. A Grok bot does not implement t
 - Related: #159 (stale-session hang), #157 (sandbox).
 - Related: the 2026-11-28 scoped hardening plan item. Its model-sync check should land before anyone touches confirmation code.
 - No student data and no live Canvas use are needed for any option.
+
+## Result
+
+[Claude control], 2026-12-15, approved by Vishal the same day. Closed as superseded. The project is in maintenance mode, which takes no new features.
