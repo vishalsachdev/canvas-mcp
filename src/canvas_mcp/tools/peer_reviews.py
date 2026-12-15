@@ -11,6 +11,7 @@ from ..core.cache import get_course_id
 from ..core.credentials import is_http_request_active
 from ..core.file_validation import sanitize_filename
 from ..core.peer_reviews import PeerReviewAnalyzer
+from ..core.private_files import open_private_text_file
 from ..core.untrusted_content import fence_untrusted, fence_untrusted_fields
 from ..core.validation import validate_params
 
@@ -174,7 +175,7 @@ def register_peer_review_tools(mcp: FastMCP) -> None:
                     result["save_error"] = "Invalid filename: path outside allowed directory"
                 else:
                     try:
-                        with open(resolved, 'w', encoding='utf-8') as f:
+                        with open_private_text_file(reports_dir / safe_name) as f:
                             f.write(result["report"])
                         result["saved_to"] = str(resolved)
                     except Exception as save_error:

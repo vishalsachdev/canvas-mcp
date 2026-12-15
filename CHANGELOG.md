@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Files saved by `generate_peer_review_report`, `extract_peer_review_dataset` and `create_student_anonymization_map` are now readable by the owner only (mode 0o600 on macOS and Linux), including when an existing file is overwritten. A symlink at the destination is refused. A new `local_maps` folder is created owner-only.
+
 ## [1.20.0] — 2026-12-11
 
 ### Access notice
