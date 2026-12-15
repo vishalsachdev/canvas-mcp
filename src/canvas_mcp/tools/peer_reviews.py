@@ -11,6 +11,7 @@ from ..core.cache import get_course_id
 from ..core.credentials import is_http_request_active
 from ..core.file_validation import sanitize_filename
 from ..core.peer_reviews import PeerReviewAnalyzer
+from ..core.private_files import open_private_text_file
 from ..core.untrusted_content import fence_untrusted, fence_untrusted_fields
 from ..core.validation import validate_params
 
@@ -174,11 +175,19 @@ def register_peer_review_tools(mcp: FastMCP) -> None:
                     result["save_error"] = "Invalid filename: path outside allowed directory"
                 else:
                     try:
-                        with open(resolved, 'w', encoding='utf-8') as f:
+                        with open_private_text_file(reports_dir / safe_name) as f:
                             f.write(result["report"])
                         result["saved_to"] = str(resolved)
                     except Exception as save_error:
                         result["save_error"] = f"Failed to save file: {str(save_error)}"
+
+            # The Markdown and CSV returns are the report itself, which would
+            # not show that the requested save did not happen.
+            if report_format in ("markdown", "csv") and "save_error" in result:
+                return (
+                    f"Error saving peer review report: {result['save_error']}. "
+                    "Set save_to_file=false to return the report without saving."
+                )
 
             if report_format == "markdown":
                 # The markdown report embeds Canvas-authored student names as a
