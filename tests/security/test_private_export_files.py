@@ -1,9 +1,11 @@
-"""Local exports of student data are written as owner-only (0o600) files.
+"""Local exports of student data are saved as new files with mode 0o600.
 
-Covers the shared helper and the three exporters that use it:
+Covers the shared helper and the three tools that use it:
 generate_peer_review_report, extract_peer_review_dataset and
-create_student_anonymization_map. Windows has no permission bits, so the
-mode checks and the symlink checks are POSIX-only.
+create_student_anonymization_map. An existing export is replaced, not
+rewritten, and a failed save leaves it untouched. Windows has no permission
+bits and replacing a file that is open there fails, so the mode, symlink and
+open-reader checks are POSIX-only.
 """
 
 import json
@@ -15,6 +17,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastmcp import FastMCP
 
+from canvas_mcp.core.peer_reviews import PeerReviewAnalyzer
 from canvas_mcp.core.private_files import open_private_text_file
 from canvas_mcp.tools.admin_tools import register_admin_tools
 from canvas_mcp.tools.peer_review_comments import register_peer_review_comment_tools
@@ -64,7 +67,43 @@ def workdir(tmp_path, monkeypatch, permissive_umask):
     return tmp_path
 
 
-REPORT_TEXT = "# Peer review report\nStudent_aaaa1111 completed 2 of 3\n"
+# Synthetic analytics in the shape PeerReviewAnalyzer.get_completion_analytics
+# returns, so the real generate_report builds the Markdown and CSV reports.
+ANALYTICS = {
+    "summary": {
+        "total_students_enrolled": 2,
+        "students_with_submissions": 2,
+        "total_reviews_assigned": 2,
+        "reviews_completed": 1,
+        "completion_rate_percent": 50.0,
+        "students_all_complete": 1,
+    },
+    "completion_groups": {
+        "none_complete": [{
+            "student_id": 1,
+            "student_name": "Student_aaaa1111",
+            "assigned_count": 1,
+            "completed_count": 0,
+            "completion_rate": 0.0,
+            "pending_reviews": [{"reviewee_name": "Student_bbbb2222", "reviewee_id": 2}],
+        }],
+        "partial_complete": [],
+        "all_complete": [{
+            "student_id": 2,
+            "student_name": "Student_bbbb2222",
+            "assigned_count": 1,
+            "completed_count": 1,
+            "completion_rate": 100.0,
+            "pending_reviews": [],
+        }],
+    },
+}
+REPORT_CSV = (
+    "student_id,student_name,assigned_count,completed_count,completion_rate,"
+    "status,pending_reviews,priority_level\n"
+    "1,Student_aaaa1111,1,0,0.0,none_complete,Student_bbbb2222 (2),urgent\n"
+    "2,Student_bbbb2222,1,1,100.0,all_complete,,low"
+)
 DATASET = {
     "assignment_info": {"assignment_name": "Essay One"},
     "peer_reviews": [],
@@ -77,17 +116,24 @@ CSV_HEADER_LINE = (
 STUDENTS = [{"id": 9001, "name": "Test Person", "email": "test.person@example.edu"}]
 
 
-async def _save_report(filename: str = "report.md") -> str:
-    analyzer = MagicMock()
-    analyzer.generate_report = AsyncMock(return_value={"report": REPORT_TEXT})
+async def _save_report(report_format: str, filename: str) -> str:
+    """Run the tool through the real PeerReviewAnalyzer.generate_report; only
+    the two Canvas reads underneath it are replaced. Markdown and CSV are the
+    formats that write a file."""
     with patch(
         "canvas_mcp.tools.peer_reviews.get_course_id", new=AsyncMock(return_value="111")
-    ), patch("canvas_mcp.tools.peer_reviews.PeerReviewAnalyzer", return_value=analyzer):
+    ), patch.object(
+        PeerReviewAnalyzer,
+        "get_completion_analytics",
+        new=AsyncMock(return_value=json.loads(json.dumps(ANALYTICS))),
+    ), patch.object(
+        PeerReviewAnalyzer,
+        "get_assignments",
+        new=AsyncMock(return_value={"assignment_info": {"name": "Essay One", "id": 222}}),
+    ):
         tool = _captured_tools(register_peer_review_tools)["generate_peer_review_report"]
-        # JSON format: the markdown and CSV returns do not show saved_to or
-        # save_error, so only JSON lets the test see the save outcome.
         return await tool(
-            "TEST 101", 222, report_format="json", save_to_file=True, filename=filename
+            "TEST 101", 222, report_format=report_format, save_to_file=True, filename=filename
         )
 
 
@@ -125,19 +171,49 @@ async def _save_map() -> str:
 
 # Each case: (writer coroutine factory, path relative to the work dir).
 EXPORTS = {
-    "report": (lambda: _save_report(), "reports/report.md"),
+    "report_markdown": (lambda: _save_report("markdown", "report.md"), "reports/report.md"),
+    "report_csv": (lambda: _save_report("csv", "report.csv"), "reports/report.csv"),
     "dataset_json": (lambda: _save_dataset("json"), "exports/dataset.json"),
     "dataset_csv": (lambda: _save_dataset("csv"), "exports/dataset.csv"),
     "anonymization_map": (lambda: _save_map(), "local_maps/anonymization_map_TEST_101.csv"),
 }
 
-# Each tool's existing error text for a failed write.
+# Each tool's error text for a refused or failed write. All four tools return
+# strings, so an error starts with "Error".
 SAVE_ERROR_TEXT = {
-    "report": "Failed to save file:",
+    "report_markdown": "Error saving peer review report:",
+    "report_csv": "Error saving peer review report:",
     "dataset_json": "Error in extract_peer_review_dataset:",
     "dataset_csv": "Error in extract_peer_review_dataset:",
     "anonymization_map": "Error creating anonymization map:",
 }
+
+OLD_EXPORT = "old export " * 500
+
+
+def _seed_old_export(target) -> None:
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(OLD_EXPORT, encoding="utf-8")
+
+
+def _failing_replace(*args, **kwargs):
+    # What Windows raises when another process has the destination open.
+    raise PermissionError(13, "The process cannot access the file")
+
+
+def _assert_new_content(case: str, content: str) -> None:
+    assert "old export" not in content
+    if case == "report_markdown":
+        assert content.startswith("# Peer Review Completion Report\n")
+        assert "Student_aaaa1111 (ID: 1): Assigned to review Student_bbbb2222" in content
+    elif case == "report_csv":
+        assert content == REPORT_CSV
+    elif case == "dataset_json":
+        assert json.loads(content) == DATASET
+    elif case == "dataset_csv":
+        assert content == CSV_HEADER_LINE
+    else:
+        assert "Test Person" in content and "test.person@example.edu" in content
 
 
 # --- shared helper -----------------------------------------------------------
@@ -150,25 +226,25 @@ def test_helper_creates_new_file_owner_only(tmp_path, permissive_umask):
         f.write("data")
     assert _mode(target) == 0o600
     assert target.read_text(encoding="utf-8") == "data"
+    assert os.listdir(tmp_path) == ["new.txt"]
 
 
 @posix_only
-def test_helper_tightens_existing_file_before_writing(tmp_path, permissive_umask):
+def test_helper_replaces_existing_file_instead_of_rewriting_it(tmp_path, permissive_umask):
+    """A reader that opened the old file before the save keeps seeing the old
+    data; the new data goes into a new owner-only file."""
     target = tmp_path / "old.txt"
-    target.write_text("old contents that are longer than the new ones", encoding="utf-8")
+    target.write_text(OLD_EXPORT, encoding="utf-8")
     target.chmod(0o644)
 
-    f = open_private_text_file(target)
-    try:
-        # Before any data is written the file is already private and empty.
-        assert _mode(target) == 0o600
-        assert target.read_bytes() == b""
-        f.write("new")
-    finally:
-        f.close()
+    with open(target, encoding="utf-8") as earlier_reader:
+        with open_private_text_file(target) as f:
+            f.write("new")
+        assert earlier_reader.read() == OLD_EXPORT
 
     assert _mode(target) == 0o600
     assert target.read_text(encoding="utf-8") == "new"
+    assert os.listdir(tmp_path) == ["old.txt"]
 
 
 @posix_only
@@ -180,10 +256,39 @@ def test_helper_refuses_symlink_at_final_path(tmp_path):
     link.symlink_to(victim)
 
     with pytest.raises(OSError):
-        open_private_text_file(link)
+        with open_private_text_file(link) as f:
+            f.write("new")
 
     assert victim.read_text(encoding="utf-8") == "keep me"
     assert _mode(victim) == 0o644
+    assert link.is_symlink()
+    assert sorted(os.listdir(tmp_path)) == ["link.txt", "victim.txt"]
+
+
+def test_helper_error_while_writing_keeps_old_file(tmp_path):
+    target = tmp_path / "old.txt"
+    target.write_text(OLD_EXPORT, encoding="utf-8")
+
+    with pytest.raises(RuntimeError):
+        with open_private_text_file(target) as f:
+            f.write("partial")
+            raise RuntimeError("serialization failed")
+
+    assert target.read_text(encoding="utf-8") == OLD_EXPORT
+    assert os.listdir(tmp_path) == ["old.txt"]
+
+
+def test_helper_failed_replace_keeps_old_file(tmp_path, monkeypatch):
+    target = tmp_path / "old.txt"
+    target.write_text(OLD_EXPORT, encoding="utf-8")
+    monkeypatch.setattr(os, "replace", _failing_replace)
+
+    with pytest.raises(PermissionError):
+        with open_private_text_file(target) as f:
+            f.write("new")
+
+    assert target.read_text(encoding="utf-8") == OLD_EXPORT
+    assert os.listdir(tmp_path) == ["old.txt"]
 
 
 def test_helper_keeps_newline_and_encoding_settings(tmp_path):
@@ -205,34 +310,33 @@ async def test_export_creates_owner_only_file(workdir, case):
 
     target = workdir / rel
     assert target.is_file(), result
-    assert str(target.resolve()) in result
+    assert not result.startswith("Error"), result
+    if not case.startswith("report"):
+        # The Markdown and CSV report returns are the report itself.
+        assert str(target.resolve()) in result
     assert _mode(target) == 0o600
+    assert os.listdir(target.parent) == [target.name]
 
 
 @posix_only
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", sorted(EXPORTS))
-async def test_export_tightens_and_overwrites_existing_file(workdir, case):
+async def test_export_replaces_existing_file_with_owner_only_file(workdir, case):
     write, rel = EXPORTS[case]
     target = workdir / rel
-    target.parent.mkdir(exist_ok=True)
-    target.write_text("x" * 5000, encoding="utf-8")
+    _seed_old_export(target)
     target.chmod(0o644)
 
-    result = await write()
+    with open(target, encoding="utf-8") as earlier_reader:
+        result = await write()
+        # The reader that already had the old export open does not see the
+        # new data.
+        assert earlier_reader.read() == OLD_EXPORT
 
-    assert str(target.resolve()) in result
+    assert not result.startswith("Error"), result
     assert _mode(target) == 0o600
-    content = target.read_bytes().decode("utf-8")
-    assert "x" * 10 not in content
-    if case == "report":
-        assert content == REPORT_TEXT
-    elif case == "dataset_json":
-        assert json.loads(content) == DATASET
-    elif case == "dataset_csv":
-        assert content == CSV_HEADER_LINE
-    else:
-        assert "Test Person" in content and "test.person@example.edu" in content
+    _assert_new_content(case, target.read_bytes().decode("utf-8"))
+    assert os.listdir(target.parent) == [target.name]
 
 
 @posix_only
@@ -240,7 +344,8 @@ async def test_export_tightens_and_overwrites_existing_file(workdir, case):
 @pytest.mark.parametrize("case", sorted(EXPORTS))
 async def test_export_refuses_symlink_at_final_path(workdir, case):
     """A symlink to another file in the same folder passes the containment
-    check, so only refusing to follow it keeps that file from being replaced."""
+    check, so only refusing it keeps that file from being replaced. The refusal
+    is reported, in every format that writes a file."""
     write, rel = EXPORTS[case]
     target = workdir / rel
     target.parent.mkdir(exist_ok=True)
@@ -251,10 +356,29 @@ async def test_export_refuses_symlink_at_final_path(workdir, case):
 
     result = await write()
 
-    assert SAVE_ERROR_TEXT[case] in result
+    assert result.startswith(SAVE_ERROR_TEXT[case]), result
     assert victim.read_text(encoding="utf-8") == "keep me"
     assert _mode(victim) == 0o644
     assert target.is_symlink()
+    assert sorted(os.listdir(target.parent)) == sorted([target.name, "victim.txt"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", sorted(EXPORTS))
+async def test_export_failed_replace_keeps_old_file(workdir, monkeypatch, case):
+    """On Windows the replace can fail while another program has the old
+    export open: the tool reports its normal error, the old export is
+    untouched and no temporary file is left behind."""
+    write, rel = EXPORTS[case]
+    target = workdir / rel
+    _seed_old_export(target)
+    monkeypatch.setattr(os, "replace", _failing_replace)
+
+    result = await write()
+
+    assert result.startswith(SAVE_ERROR_TEXT[case]), result
+    assert target.read_text(encoding="utf-8") == OLD_EXPORT
+    assert os.listdir(target.parent) == [target.name]
 
 
 @posix_only

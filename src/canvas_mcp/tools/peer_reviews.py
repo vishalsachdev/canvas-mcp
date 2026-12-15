@@ -181,6 +181,14 @@ def register_peer_review_tools(mcp: FastMCP) -> None:
                     except Exception as save_error:
                         result["save_error"] = f"Failed to save file: {str(save_error)}"
 
+            # The Markdown and CSV returns are the report itself, which would
+            # not show that the requested save did not happen.
+            if report_format in ("markdown", "csv") and "save_error" in result:
+                return (
+                    f"Error saving peer review report: {result['save_error']}. "
+                    "Set save_to_file=false to return the report without saving."
+                )
+
             if report_format == "markdown":
                 # The markdown report embeds Canvas-authored student names as a
                 # pre-built string, so individual fields can't be fenced after

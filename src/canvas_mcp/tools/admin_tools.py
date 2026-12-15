@@ -340,7 +340,7 @@ def register_admin_tools(mcp: FastMCP) -> None:
         if not students:
             return f"No students found for course {course_identifier}."
 
-        # Create local_maps directory if it doesn't exist (owner-only when new;
+        # Create local_maps directory if it doesn't exist (mode 0o700 when new;
         # an existing folder keeps its mode)
         maps_dir = Path("local_maps").resolve()
         maps_dir.mkdir(mode=0o700, exist_ok=True)
