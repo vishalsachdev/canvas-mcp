@@ -1713,6 +1713,10 @@ not show that a person approved it, so the client's own tool-approval prompt is
 what puts a human in the loop. On a hosted (HTTP) server this tool exists only if
 the operator lists it in `ALLOWED_WRITE_TOOLS`.
 
+A single `course_*`, `section_*` or `group_*` recipient address can reach many
+people. The preview shows that address, not the people behind it, so make sure
+the educator knows who it covers before they approve.
+
 **Parameters:**
 - `course_identifier`: Course code or ID
 - `recipient_ids`: Canvas user IDs (array)
@@ -1743,7 +1747,9 @@ permission before preparing or sending a message.
 (recipients, composed subject and body) plus a single-use token. Show the
 preview to the educator and, only after they approve it, call again with the
 token and identical arguments to send. The token is void if the
-composed message changed (e.g. the assignment was renamed).
+composed message changed (e.g. the assignment was renamed). As with
+`send_conversation`, a `course_*`, `section_*` or `group_*` address in
+`recipient_ids` can reach many people, and the preview shows only the address.
 
 **Parameters:**
 - `course_identifier`: Course code or ID

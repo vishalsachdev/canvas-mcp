@@ -76,11 +76,12 @@ class TestPIIAnonymization:
             assert result1["user"]["name"] == result2["user"]["name"]
 
     @pytest.mark.asyncio
-    async def test_no_pii_in_error_messages(self, monkeypatch):
-        """TC-1.1.3: A Canvas error body never reaches the logs or the rendered error.
+    async def test_error_body_kept_out_of_client_logs_and_formatter(self, monkeypatch):
+        """TC-1.1.3: make_canvas_request's error logging and format_canvas_error omit the body.
 
-        Canvas error bodies can echo student records. The client logs and audits
-        only the status code, and format_canvas_error renders only the status.
+        Covers only those two functions: the client's error and audit log calls
+        record no text from a Canvas error body, and format_canvas_error renders
+        the status code alone.
         """
         from types import SimpleNamespace
 

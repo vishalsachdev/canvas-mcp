@@ -774,7 +774,7 @@
     {
       "name": "send_conversation",
       "category": "educator",
-      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token; show the preview to the educator and, only after they approve it, call again with the token and identical arguments to send.",
+      "description": "Send messages to students via Canvas inbox. Every send is two-step, including to one recipient: call without confirmation_token for a preview (recipients, subject, body, attachments, delivery flags) plus a token; show the preview to the educator and, only after they approve it, call again with the token and identical arguments to send. A single course_*, section_* or group_* recipient address can reach many people, and the preview shows that address, not the people behind it.",
       "parameters": [
         {
           "name": "course_identifier",
@@ -3145,7 +3145,7 @@
     {
       "name": "send_peer_review_inbox_messages",
       "category": "educator",
-      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; only after the educator approves the preview, confirm with the token and identical arguments to send.",
+      "description": "Send direct Canvas Inbox messages about incomplete peer reviews. This does not invoke Canvas's native reminder action. Requires manage_grades permission. Two-step: preview returns the composed message plus a confirmation_token; only after the educator approves the preview, confirm with the token and identical arguments to send. A single course_*, section_* or group_* recipient address can reach many people, and the preview shows that address, not the people behind it.",
       "parameters": [
         {
           "name": "course_identifier",
