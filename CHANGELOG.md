@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On macOS and Linux, files saved by `generate_peer_review_report`, `extract_peer_review_dataset` and `create_student_anonymization_map` are now written as a new file with mode 0o600 (owner read and write) that replaces any existing file, so a program that already had the old file open does not see the new data. If the save fails, the existing file is left unchanged and the tool returns an error. A symlink at the destination is refused, and so is an existing file that is not writable. A new `local_maps` folder is created with mode 0o700. Extra access rules (ACLs) that a file or folder inherits from its parent folder are not changed. On Windows these files are still written in place, as before.
+- On macOS and Linux, files saved by `generate_peer_review_report`, `extract_peer_review_dataset` and `create_student_anonymization_map` are now written as a new file with mode 0o600 (owner read and write) that replaces any existing file, so a program that already had the old file open does not see the new data. If the save fails, the existing file is left unchanged and the tool returns an error. A symlink at the destination is refused, and so is an existing file that is not a writable regular file. A new `local_maps` folder is created with mode 0o700. Extra access rules (ACLs) that a file or folder inherits from its parent folder are not changed. On Windows these files are still written in place, as before, and a symlink is refused.
 
 ### Fixed
 

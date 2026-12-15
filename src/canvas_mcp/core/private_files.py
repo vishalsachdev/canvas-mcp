@@ -1,6 +1,8 @@
 """Owner-only text files for local exports that contain student data."""
 
+import errno
 import os
+import stat
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -25,7 +27,7 @@ def open_private_text_file(
     reading the old data. If anything fails, the temporary file is removed,
     ``path`` is left as it was, and the error is raised.
 
-    An existing ``path`` must be writable, and a symlink at ``path`` is
+    An existing ``path`` must be a writable regular file, and a symlink at ``path`` is
     refused (``OSError``), so pass the path before ``Path.resolve()``, which
     would already have followed it.
 
@@ -38,6 +40,8 @@ def open_private_text_file(
     written.
     """
     if sys.platform == "win32":
+        if os.path.islink(path):
+            raise OSError(errno.ELOOP, "Refusing to follow a symlink", os.fspath(path))
         with open(path, "w", encoding=encoding, newline=newline) as f:
             yield f
         return
@@ -50,12 +54,17 @@ def open_private_text_file(
     except FileNotFoundError:
         pass
     else:
-        os.close(fd)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError(errno.EINVAL, "Not a regular file", os.fspath(path))
+        finally:
+            os.close(fd)
 
     folder = os.path.dirname(os.fspath(path)) or os.curdir
     fd, temp_path = tempfile.mkstemp(dir=folder, prefix=".canvas-mcp-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline=newline) as f:
+            os.fchmod(f.fileno(), PRIVATE_FILE_MODE)  # mkstemp's mode is cut by the umask
             yield f
         os.replace(temp_path, path)
     except BaseException:

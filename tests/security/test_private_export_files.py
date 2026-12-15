@@ -314,6 +314,47 @@ def test_helper_keeps_temporary_file_beside_bare_file_name(tmp_path, monkeypatch
     assert os.listdir(work) == ["report.csv"]
 
 
+@posix_only
+def test_helper_refuses_named_pipe_and_leaves_it(tmp_path):
+    target = tmp_path / "export.csv"
+    os.mkfifo(target)
+    reader = os.open(target, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        with pytest.raises(OSError, match="Not a regular file"):
+            with open_private_text_file(target) as f:
+                f.write("new")
+    finally:
+        os.close(reader)
+    assert stat.S_ISFIFO(os.lstat(target).st_mode)
+    assert os.listdir(tmp_path) == ["export.csv"]
+
+
+@posix_only
+def test_helper_mode_does_not_depend_on_umask(tmp_path):
+    target = tmp_path / "export.csv"
+    old = os.umask(0o277)
+    try:
+        with open_private_text_file(target) as f:
+            f.write("new")
+    finally:
+        os.umask(old)
+    assert _mode(target) == 0o600
+
+
+@posix_only
+def test_helper_refuses_symlink_on_windows_path(tmp_path, monkeypatch):
+    """The Windows branch, run here by patching sys.platform."""
+    other = tmp_path / "other.csv"
+    other.write_text("keep", encoding="utf-8")
+    link = tmp_path / "export.csv"
+    link.symlink_to(other)
+    monkeypatch.setattr(sys, "platform", "win32")
+    with pytest.raises(OSError, match="symlink"):
+        with open_private_text_file(link) as f:
+            f.write("new")
+    assert other.read_text(encoding="utf-8") == "keep"
+
+
 def test_helper_writes_in_place_on_windows(tmp_path, monkeypatch):
     """The Windows path is a plain open(path, "w"): the same file is
     rewritten, so it keeps the access settings it had."""
