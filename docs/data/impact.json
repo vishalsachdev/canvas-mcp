@@ -1,74 +1,74 @@
 {
-  "collected_at": "2026-12-08T03:53:40Z",
+  "collected_at": "2026-12-15T11:46:36Z",
   "github": {
-    "stars": 348,
+    "stars": 350,
     "forks": 117,
     "contributors": 33,
-    "open_issues": 11,
-    "views_14d": 1414,
-    "views_14d_unique": 704,
-    "clones_14d": 3476,
-    "clones_14d_unique": 801,
+    "open_issues": 14,
+    "views_14d": 1515,
+    "views_14d_unique": 785,
+    "clones_14d": 5514,
+    "clones_14d_unique": 1107,
     "referrers": [
       {
         "referrer": "Google",
-        "count": 374,
-        "uniques": 295
+        "count": 416,
+        "uniques": 327
       },
       {
         "referrer": "github.com",
-        "count": 121,
+        "count": 113,
         "uniques": 91
       },
       {
         "referrer": "Bing",
-        "count": 25,
-        "uniques": 22
+        "count": 28,
+        "uniques": 25
       },
       {
         "referrer": "canvas-mcp.illinihunt.org",
-        "count": 22,
-        "uniques": 16
+        "count": 25,
+        "uniques": 20
       },
       {
         "referrer": "reddit.com",
-        "count": 15,
-        "uniques": 12
+        "count": 16,
+        "uniques": 15
       },
       {
         "referrer": "search.brave.com",
         "count": 15,
-        "uniques": 12
+        "uniques": 10
       },
       {
-        "referrer": "teams.df.onecdn.static.microsoft",
-        "count": 7,
-        "uniques": 1
-      },
-      {
-        "referrer": "app.notion.com",
-        "count": 5,
-        "uniques": 1
+        "referrer": "teams.public.onecdn.static.microsoft",
+        "count": 10,
+        "uniques": 8
       },
       {
         "referrer": "DuckDuckGo",
-        "count": 3,
+        "count": 9,
+        "uniques": 8
+      },
+      {
+        "referrer": "linkedin.com",
+        "count": 5,
         "uniques": 3
       },
       {
-        "referrer": "community.instructure.com",
-        "count": 3,
+        "referrer": "pypi.org",
+        "count": 4,
         "uniques": 3
       }
     ]
   },
   "pypi": {
-    "last_day": 50,
-    "last_week": 586,
-    "last_month": 2569
+    "last_day": 55,
+    "last_week": 530,
+    "last_month": 2271
   },
   "npm": {
-    "last_month": 43
+    "last_month": 54
   },
   "history": [
     {
@@ -466,6 +466,15 @@
       "npm_month": 43,
       "views_unique": 704,
       "clones_unique": 801
+    },
+    {
+      "date": "2026-12-15",
+      "stars": 350,
+      "forks": 117,
+      "pypi_month": 2271,
+      "npm_month": 54,
+      "views_unique": 785,
+      "clones_unique": 1107
     }
   ]
 }
