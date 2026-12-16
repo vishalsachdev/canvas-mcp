@@ -435,6 +435,112 @@ class CanvasCredentialMiddleware:
             clear_http_request_context()
 
 
+class CanvasOAuthMiddleware:
+    """Bind the signed-in user's Canvas token to the request (Canvas OAuth mode).
+
+    Runs inside FastMCP's HTTP app, after its auth middleware has checked the
+    bearer token and swapped it for the user's stored Canvas token. Requests
+    without a verified user pass through untouched: FastMCP's own endpoint
+    guard answers them with the 401 sign-in challenge, and the OAuth routes
+    (/authorize, /token, /auth/callback, ...) need no user.
+
+    Fail-closed semantics:
+    - A verified user whose Canvas user ID is not on
+      MCP_CANVAS_ALLOWED_USER_IDS gets 403 (unless
+      MCP_CANVAS_ALLOW_ANY_USER=true with the list empty).
+    - The "HTTP request active" marker is always set, so a request that
+      reaches a tool without credentials can never fall back to a server token.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        set_http_request_active(True)
+        try:
+            access_token = getattr(scope.get("user"), "access_token", None)
+            if access_token is not None:
+                from .core.canvas_oauth import canvas_user_allowed
+
+                config = get_config()
+                canvas_user_id = str(access_token.claims.get("canvas_user_id") or "")
+                if not canvas_user_allowed(config, canvas_user_id):
+                    await _send_json_error(
+                        send, 403, "Canvas user not authorized for this MCP server"
+                    )
+                    return
+                log_info(
+                    "MCP request authorized via Canvas OAuth",
+                    canvas_user_id=canvas_user_id,
+                )
+                set_request_credentials(
+                    RequestCredentials(
+                        api_token=access_token.token, api_url=config.canvas_api_url
+                    )
+                )
+            await self.app(scope, receive, send)
+        finally:
+            clear_http_request_context()
+
+
+def _canvas_oauth_startup_errors(config: Any) -> list[str]:
+    """Return the reasons Canvas OAuth mode must not start (empty when ready)."""
+    errors = []
+    if config.entra_auth_enabled:
+        errors.append(
+            "CANVAS_OAUTH_ENABLED and ENTRA_AUTH_ENABLED cannot both be true: pick one sign-in."
+        )
+    if config.mcp_access_keys:
+        errors.append("MCP_ACCESS_KEYS has no effect in Canvas OAuth mode: unset it.")
+    if config.access_request_enabled:
+        errors.append(
+            "ACCESS_REQUEST_ENABLED works with Entra identities only: unset it "
+            "in Canvas OAuth mode."
+        )
+    missing = [
+        name
+        for name, value in (
+            ("CANVAS_OAUTH_CLIENT_ID", config.canvas_oauth_client_id),
+            ("CANVAS_OAUTH_CLIENT_SECRET", config.canvas_oauth_client_secret),
+            ("MCP_BASE_URL", config.mcp_base_url),
+        )
+        if not value
+    ]
+    if missing:
+        errors.append(f"Canvas OAuth mode needs {', '.join(missing)}.")
+    if config.mcp_base_url:
+        # The base URL carries sign-in cookies and the Canvas callback, so it
+        # must be HTTPS; plain http is for a server on this machine only.
+        from urllib.parse import urlsplit
+
+        base = urlsplit(config.mcp_base_url)
+        local = base.hostname in {"localhost", "127.0.0.1", "::1"}
+        if not base.hostname or not (
+            base.scheme == "https" or (base.scheme == "http" and local)
+        ):
+            errors.append(
+                "MCP_BASE_URL must start with https:// (http:// only for localhost)."
+            )
+    from .core.canvas_oauth import PROFILE_SCOPE
+
+    if config.canvas_oauth_scopes and PROFILE_SCOPE not in config.canvas_oauth_scopes:
+        errors.append(
+            f"CANVAS_OAUTH_SCOPES must include {PROFILE_SCOPE}: the server reads "
+            "each user's profile to check them against the allowlist."
+        )
+    if not config.mcp_canvas_allowed_user_ids and not config.mcp_canvas_allow_any_user:
+        errors.append(
+            "MCP_CANVAS_ALLOWED_USER_IDS is empty. List the Canvas user IDs "
+            "allowed to use this server, or set MCP_CANVAS_ALLOW_ANY_USER=true "
+            "to admit every Canvas user deliberately."
+        )
+    return errors
+
+
 def create_server() -> FastMCP:
     """Create and configure the Canvas MCP server.
 
@@ -442,7 +548,12 @@ def create_server() -> FastMCP:
     constructor — see _run_http_server.
     """
     config = get_config()
-    return FastMCP(name=config.mcp_server_name)
+    auth = None
+    if config.canvas_oauth_enabled:
+        from .core.canvas_oauth import build_canvas_oauth_provider
+
+        auth = build_canvas_oauth_provider(config)
+    return FastMCP(name=config.mcp_server_name, auth=auth)
 
 
 def register_all_tools(mcp: FastMCP, role: str = "all") -> None:
@@ -647,6 +758,13 @@ def main() -> None:
     if args.revoke:
         raise SystemExit(_cmd_revoke(args))
 
+    if config.canvas_oauth_enabled and not is_http:
+        log_error(
+            "CANVAS_OAUTH_ENABLED=true needs --transport streamable-http; the "
+            "local (stdio) server signs in with CANVAS_API_TOKEN."
+        )
+        sys.exit(1)
+
     # HTTP mode: the Canvas URL is server-pinned and per-user tokens arrive via
     # X-Canvas-Token. A server token must NOT be set, or a missing request token
     # could silently fall back to it (mis-attributing actions to the operator).
@@ -666,6 +784,27 @@ def main() -> None:
                 "own token via the X-Canvas-Token header. Unset it and restart."
             )
             sys.exit(1)
+        if config.canvas_oauth_enabled:
+            # Canvas sign-in is the gate: FastMCP answers unauthenticated
+            # requests with a 401 challenge, so the access-key and Entra
+            # checks below do not apply (and Entra is refused here).
+            oauth_errors = _canvas_oauth_startup_errors(config)
+            for message in oauth_errors:
+                log_error(message)
+            if oauth_errors:
+                log_error("Refusing to start Canvas OAuth mode.")
+                sys.exit(1)
+            if not config.mcp_canvas_allowed_user_ids:
+                log_warning(
+                    "The Canvas allowlist is empty and "
+                    "MCP_CANVAS_ALLOW_ANY_USER=true: every Canvas user who signs "
+                    "in may use this server."
+                )
+            if not config.canvas_oauth_scopes:
+                log_warning(
+                    "CANVAS_OAUTH_SCOPES is empty: a developer key with Enforce "
+                    "Scopes will refuse every sign-in."
+                )
         if config.entra_auth_enabled and not config.mcp_allow_unauthenticated:
             # Entra platform-auth trusts the X-MS-CLIENT-PRINCIPAL-ID header, which
             # is ONLY safe when Azure App Service auth actually fronts the endpoint
@@ -706,7 +845,11 @@ def main() -> None:
                     "tenant identity deliberately."
                 )
                 sys.exit(1)
-        if not config.entra_auth_enabled and not config.mcp_access_keys:
+        if (
+            not config.canvas_oauth_enabled
+            and not config.entra_auth_enabled
+            and not config.mcp_access_keys
+        ):
             # Secure-by-default: refuse to start an ungated endpoint unless the
             # operator has explicitly accepted that external auth fronts it.
             # Student education records are FERPA "Sensitive" data (U of I DAT01)
@@ -800,7 +943,13 @@ def main() -> None:
         log_info(
             f"Starting Canvas MCP server in HTTP mode on {args.host}:{args.port}"
         )
-        log_info("Credentials: per-request via X-Canvas-Token header; Canvas API URL is server-pinned")
+        if config.canvas_oauth_enabled:
+            log_info(
+                "Credentials: Canvas OAuth sign-in; Canvas callback is "
+                f"{config.mcp_base_url}/auth/callback; Canvas API URL is server-pinned"
+            )
+        else:
+            log_info("Credentials: per-request via X-Canvas-Token header; Canvas API URL is server-pinned")
     else:
         log_info(f"Starting Canvas MCP server with API URL: {config.canvas_api_url}")
 
@@ -900,10 +1049,8 @@ def main() -> None:
         log_info("Server stopped")
 
 
-def _run_http_server(mcp: FastMCP, host: str, port: int) -> None:
-    """Run the MCP server with HTTP transport and credential middleware."""
-    import uvicorn
-
+def build_http_app(mcp: FastMCP) -> Any:
+    """Build the ASGI app for HTTP transport with the credential middleware."""
     # fastmcp: http_app() replaces v1 streamable_http_app(); streamable
     # HTTP is the default transport and the endpoint stays mounted at /mcp.
     # CanvasCredentialMiddleware passes lifespan scopes through, so the
@@ -914,8 +1061,22 @@ def _run_http_server(mcp: FastMCP, host: str, port: int) -> None:
     # features), so keeping an in-memory session table only creates a failure
     # mode — an App Service recycle drops it, and mcp-remote hangs forever on
     # the resulting stale-session 404 instead of re-initializing (issue #159).
-    starlette_app = mcp.http_app(stateless_http=True)
-    app = CanvasCredentialMiddleware(starlette_app)
+    if get_config().canvas_oauth_enabled:
+        # The Canvas token is known only after FastMCP's auth middleware has
+        # checked the bearer token, so this middleware must run inside the app.
+        from starlette.middleware import Middleware
+
+        return mcp.http_app(
+            stateless_http=True, middleware=[Middleware(CanvasOAuthMiddleware)]
+        )
+    return CanvasCredentialMiddleware(mcp.http_app(stateless_http=True))
+
+
+def _run_http_server(mcp: FastMCP, host: str, port: int) -> None:
+    """Run the MCP server with HTTP transport and credential middleware."""
+    import uvicorn
+
+    app = build_http_app(mcp)
 
     config = uvicorn.Config(
         app,
