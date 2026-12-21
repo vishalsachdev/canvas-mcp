@@ -29,14 +29,30 @@ API_ROOT_QUIZ: Final = "quiz"
 API_ROOT_GRAPHQL: Final = "graphql"
 
 
-def _canvas_auth_headers(api_token: str) -> dict[str, str]:
-    """Build the standard Canvas auth + User-Agent headers for a token."""
+def _canvas_auth_headers(api_token: str = "") -> dict[str, str]:
+    """Build Canvas token or browser-cookie auth headers from configuration."""
     from .. import __version__
+    from .config import get_config
 
-    return {
-        "Authorization": f"Bearer {api_token}",
-        "User-Agent": f"canvas-mcp/{__version__} (https://github.com/vishalsachdev/canvas-mcp)",
-    }
+    config = get_config()
+    headers = {"User-Agent": f"canvas-mcp/{__version__} (https://github.com/vishalsachdev/canvas-mcp)"}
+    cookie_mode = config.canvas_auth_mode == "cookie" or not api_token
+    if cookie_mode:
+        cookie = config.canvas_cookie
+        if not cookie:
+            parts = []
+            if config.canvas_session_cookie:
+                parts.append(f"canvas_session={config.canvas_session_cookie}")
+            if config.canvas_csrf_token:
+                parts.append(f"_csrf_token={config.canvas_csrf_token}")
+            cookie = "; ".join(parts)
+        if cookie:
+            headers["Cookie"] = cookie
+        if config.canvas_csrf_token:
+            headers["X-CSRF-Token"] = config.canvas_csrf_token
+    elif api_token:
+        headers["Authorization"] = f"Bearer {api_token}"
+    return headers
 
 def _resolve_canvas_api_root(base_api_url: str, api_root: Literal["rest", "quiz", "graphql"]) -> str:
     """Resolve a configured ``…/api/v<N>`` base URL to a selected Canvas API root.

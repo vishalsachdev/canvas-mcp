@@ -22,6 +22,7 @@ import sys
 import time
 import uuid
 from typing import Any
+from urllib.parse import parse_qs
 
 from fastmcp import FastMCP
 
@@ -408,8 +409,10 @@ class CanvasCredentialMiddleware:
                 allowed_keys = config.mcp_access_keys
                 if allowed_keys:
                     presented = headers.get(b"x-mcp-access-key", b"").decode("utf-8", errors="ignore").strip()
-                    if not _access_key_ok(presented, allowed_keys):
-                        await _send_json_error(send, 401, "Invalid or missing X-MCP-Access-Key")
+                    query = parse_qs(scope.get("query_string", b"").decode("ascii", errors="ignore"))
+                    query_key = (query.get("key") or query.get("token") or [""])[0].strip()
+                    if not (_access_key_ok(presented, allowed_keys) or _access_key_ok(query_key, allowed_keys)):
+                        await _send_json_error(send, 401, "Invalid or missing MCP access key")
                         return
 
             token = headers.get(b"x-canvas-token", b"").decode("utf-8", errors="ignore").strip()
@@ -418,8 +421,13 @@ class CanvasCredentialMiddleware:
                 log_warning("Ignoring X-Canvas-URL header; Canvas API URL is server-pinned")
 
             if not token:
-                await _send_json_error(send, 401, "Missing X-Canvas-Token header")
-                return
+                # Single-tenant deployments may deliberately use credentials from
+                # server configuration instead of sending a token per request.
+                if config.canvas_api_token or config.canvas_cookie or config.canvas_session_cookie:
+                    set_http_request_active(False)
+                else:
+                    await _send_json_error(send, 401, "Missing X-Canvas-Token header")
+                    return
 
             canvas_url = config.canvas_api_url.strip()
             if not canvas_url:

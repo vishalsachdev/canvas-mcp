@@ -249,6 +249,10 @@ class Config:
     def __init__(self) -> None:
         # Required configuration
         self.canvas_api_token = os.getenv("CANVAS_API_TOKEN", "")
+        self.canvas_auth_mode = os.getenv("CANVAS_AUTH_MODE", "auto").strip().lower()
+        self.canvas_session_cookie = os.getenv("CANVAS_SESSION_COOKIE", "").strip()
+        self.canvas_csrf_token = os.getenv("CANVAS_CSRF_TOKEN", "").strip()
+        self.canvas_cookie = os.getenv("CANVAS_COOKIE", "").strip()
         # Keep the configured (pre-normalization) value so validate_config()
         # can report the normalization delta from the same read that produced
         # canvas_api_url. Whitespace-trimmed, matching the normalizer's input.
@@ -461,9 +465,14 @@ def validate_config() -> bool:
         "FIREWALL_HINT": "firewall hints are documentation-only",
     }
 
-    if not config.canvas_api_token:
-        log_error("CANVAS_API_TOKEN environment variable is required")
-        log_error("Please set CANVAS_API_TOKEN in your MCP client's env block, or in a .env file if you installed from a local clone")
+    cookie_auth_configured = (
+        config.canvas_auth_mode == "cookie"
+        or bool(config.canvas_session_cookie)
+        or bool(config.canvas_cookie)
+    )
+    if not config.canvas_api_token and not cookie_auth_configured:
+        log_error("CANVAS_API_TOKEN or Canvas cookie authentication is required")
+        log_error("Set CANVAS_API_TOKEN, CANVAS_AUTH_MODE=cookie with cookie credentials, CANVAS_SESSION_COOKIE, or CANVAS_COOKIE")
         return False
 
     if not config.canvas_api_url:
