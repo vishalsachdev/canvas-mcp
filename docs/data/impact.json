@@ -1,74 +1,74 @@
 {
-  "collected_at": "2026-12-15T11:46:36Z",
+  "collected_at": "2026-12-21T22:18:41Z",
   "github": {
-    "stars": 350,
-    "forks": 117,
+    "stars": 353,
+    "forks": 118,
     "contributors": 33,
-    "open_issues": 14,
-    "views_14d": 1515,
-    "views_14d_unique": 785,
-    "clones_14d": 5514,
-    "clones_14d_unique": 1107,
+    "open_issues": 17,
+    "views_14d": 1428,
+    "views_14d_unique": 741,
+    "clones_14d": 5252,
+    "clones_14d_unique": 1203,
     "referrers": [
       {
         "referrer": "Google",
-        "count": 416,
-        "uniques": 327
+        "count": 398,
+        "uniques": 309
       },
       {
         "referrer": "github.com",
-        "count": 113,
-        "uniques": 91
-      },
-      {
-        "referrer": "Bing",
-        "count": 28,
-        "uniques": 25
-      },
-      {
-        "referrer": "canvas-mcp.illinihunt.org",
-        "count": 25,
-        "uniques": 20
-      },
-      {
-        "referrer": "reddit.com",
-        "count": 16,
-        "uniques": 15
+        "count": 114,
+        "uniques": 83
       },
       {
         "referrer": "search.brave.com",
-        "count": 15,
-        "uniques": 10
+        "count": 28,
+        "uniques": 14
       },
       {
-        "referrer": "teams.public.onecdn.static.microsoft",
-        "count": 10,
-        "uniques": 8
+        "referrer": "canvas-mcp.illinihunt.org",
+        "count": 24,
+        "uniques": 19
+      },
+      {
+        "referrer": "reddit.com",
+        "count": 22,
+        "uniques": 22
+      },
+      {
+        "referrer": "Bing",
+        "count": 21,
+        "uniques": 17
       },
       {
         "referrer": "DuckDuckGo",
-        "count": 9,
-        "uniques": 8
+        "count": 15,
+        "uniques": 14
+      },
+      {
+        "referrer": "teams.public.onecdn.static.microsoft",
+        "count": 12,
+        "uniques": 10
       },
       {
         "referrer": "linkedin.com",
-        "count": 5,
-        "uniques": 3
+        "count": 4,
+        "uniques": 2
       },
       {
-        "referrer": "pypi.org",
-        "count": 4,
+        "referrer": "chatgpt.com",
+        "count": 3,
         "uniques": 3
       }
     ]
   },
   "pypi": {
-    "last_day": 55,
-    "last_week": 530,
-    "last_month": 2271
+    "last_day": 12,
+    "last_week": 322,
+    "last_month": 2136
   },
   "npm": {
-    "last_month": 54
+    "last_month": 56
   },
   "history": [
     {
@@ -475,6 +475,15 @@
       "npm_month": 54,
       "views_unique": 785,
       "clones_unique": 1107
+    },
+    {
+      "date": "2026-12-21",
+      "stars": 353,
+      "forks": 118,
+      "pypi_month": 2136,
+      "npm_month": 56,
+      "views_unique": 741,
+      "clones_unique": 1203
     }
   ]
 }
