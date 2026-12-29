@@ -19,9 +19,13 @@ def reset_config_between_tests(monkeypatch):
     shell (e.g. ``ACCESSIBILITY_CHECKERS=none``, a supported setting since
     #325) cannot shrink the registry under the suite. Tests of the gate itself
     override this through their own fixture.
+
+    Also unsets CANVAS_OAUTH_ENABLED, so a developer's Canvas OAuth .env cannot
+    switch every HTTP test into OAuth mode. OAuth tests set it themselves.
     """
     monkeypatch.setenv("ACCESSIBILITY_CHECKERS", "ufixit")
     monkeypatch.setenv("KALTURA_ENABLED", "false")
+    monkeypatch.delenv("CANVAS_OAUTH_ENABLED", raising=False)
     reset_config()
     yield
     reset_config()
